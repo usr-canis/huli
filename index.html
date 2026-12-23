@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Huli</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="description" content="A tiger alone in a world without people.">
+<link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0A0F0C; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #world { position: fixed; inset: 0; opacity: 0; transition: opacity 4s ease; }
+  .awake #world { opacity: 1; }
+  #map { position: absolute; inset: 0; }
+  #tiger { position: absolute; left: 0; top: 0; pointer-events: none; }
+  #say { position: fixed; inset: auto 24px 48px; color: #A9B5A6; font: 16px/1.5 system-ui, sans-serif; text-align: center; transition: opacity 1s; }
+  .awake #say { opacity: 0; }
+</style>
+</head>
+<body>
+<div id="world"><div id="map"></div><canvas id="tiger" aria-label="A tiger, seen from behind"></canvas></div>
+<p id="say" role="status"></p>
+<script src="vendor/maplibre/maplibre-gl.js"></script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
