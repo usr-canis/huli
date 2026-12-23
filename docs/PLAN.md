@@ -1,7 +1,8 @@
 # What it does
 
 You are a tiger on the real roads of the world. Hold **Go** and he walks, trots, then runs, up to 60 km/h; **Brake** slows and stops
-him; **Left** and **Right** choose the next road to that side. Pressing the same side again takes the next one round, then none.
+him; **Left** and **Right** choose the next road to that side. Pressing the same side again takes the next one round, then none. **U-turn** takes him back
+along the same road: he slows for it, or turns on the spot when he stands.
 
 ## Parts
 | File | What it does |

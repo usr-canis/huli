@@ -74,8 +74,8 @@ function words() {
 }
 function figures() {
   $('speed').textContent = Math.round(he.v * 3.6); $('far').textContent = km(he.run); $('time').textContent = lasted(time);
-  const n = he.next; $('left').classList.toggle('on', n?.side === -1); $('right').classList.toggle('on', n?.side === 1);
-  $('turn').textContent = n ? `${n.side < 0 ? 'Left' : 'Right'} in ${n.metres < 1000 ? Math.max(10, Math.round(n.metres / 10) * 10) + ' m' : (n.metres / 1000).toFixed(1) + ' km'}` : he.waiting && he.v < 1 ? 'Loading the road…' : '';
+  const n = he.next; $('left').classList.toggle('on', n?.side === -1); $('right').classList.toggle('on', n?.side === 1); $('round').classList.toggle('on', he.turning);
+  $('turn').textContent = n ? `${n.side < 0 ? 'Left' : 'Right'} in ${n.metres < 1000 ? Math.max(10, Math.round(n.metres / 10) * 10) + ' m' : (n.metres / 1000).toFixed(1) + ' km'}` : he.turning ? 'Turning round' : he.waiting && he.v < 1 ? 'Loading the road…' : '';
 }
 
 let bearing = 0;
@@ -117,11 +117,12 @@ function hold(id, name) {
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, () => set(false));
 }
 const turn = side => { if (he && !he.turn(side)) say(`No road to the ${side < 0 ? 'left' : 'right'} soon.`); if (he) figures(); };
+const round = () => { if (he) { he.uturn(); figures(); } };
 function listen() {
   hold('go', 'go'); hold('brake', 'brake');
-  $('left').onclick = () => turn(-1); $('right').onclick = () => turn(1);
+  $('left').onclick = () => turn(-1); $('right').onclick = () => turn(1); $('round').onclick = round;
   const keys = { ArrowUp: 'go', w: 'go', ArrowDown: 'brake', s: 'brake', ' ': 'brake' };
-  addEventListener('keydown', e => { if (e.target.matches('input') || document.querySelector('dialog[open]')) return; if (keys[e.key]) { held[keys[e.key]] = true; e.preventDefault(); } else if (!e.repeat && ['ArrowLeft', 'a'].includes(e.key)) turn(-1); else if (!e.repeat && ['ArrowRight', 'd'].includes(e.key)) turn(1); });
+  addEventListener('keydown', e => { if (e.target.matches('input') || document.querySelector('dialog[open]')) return; if (keys[e.key]) { held[keys[e.key]] = true; e.preventDefault(); } else if (!e.repeat && ['ArrowLeft', 'a'].includes(e.key)) turn(-1); else if (!e.repeat && ['ArrowRight', 'd'].includes(e.key)) turn(1); else if (!e.repeat && e.key === 'u') round(); });
   addEventListener('keyup', e => { if (keys[e.key]) held[keys[e.key]] = false; });
   addEventListener('blur', () => { held = {}; });
   // Two fingers, or the wheel, for nearer and further.

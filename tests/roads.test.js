@@ -53,3 +53,34 @@ test('he starts on a road that leads somewhere', () => {
   const r = net([[[0, 0], [0, 40]]], [[[60, 0], [60, 6000]]]);
   assert.equal(r.nearest(0, 5).piece.id, 0); assert.equal(r.start(0, 5).piece.id, 1); assert.equal(r.start(0, 5, 1e6), null);
 });
+
+test('a U-turn takes him back along the same road, without a jump or a snap', () => {
+  const r = net([[[0, 0], [0, 3000]]]), u = new Runner(r, r.nearest(0, 5)); run(u, 12);
+  const from = u.y, was = { x: u.x, y: u.y, h: u.heading }; let far = 0, step = 0, spin = 0;
+  u.uturn(); assert.ok(u.turning);
+  run(u, 14, true, false, () => { far = Math.max(far, u.y); step = Math.max(step, Math.hypot(u.x - was.x, u.y - was.y)); spin = Math.max(spin, Math.abs(u.heading - was.h)); Object.assign(was, { x: u.x, y: u.y, h: u.heading }); });
+  assert.ok(far - from < 40, `went on for ${far - from}`); assert.ok(u.y < from - 30, `${from} to ${u.y}`); assert.ok(!u.turning);
+  assert.ok(step <= TOP / 60 + 0.01, `a jump of ${step}`); assert.ok(spin < 0.07, `a snap of ${spin}`); assert.ok(Math.abs(Math.cos(u.heading) + 1) < 0.01);
+});
+
+test('standing, he turns on the spot, and back again', () => {
+  const r = cross(), u = new Runner(r, r.nearest(0, 100)); u.uturn(); run(u, 3, false);
+  assert.ok(Math.hypot(u.x, u.y - 100) < 0.01, `${u.x}, ${u.y}`); assert.ok(Math.cos(u.heading) < -0.99);
+  u.uturn(); run(u, 3, false); assert.ok(Math.cos(u.heading) > 0.99); assert.ok(u.turn(1)); run(u, 25); assert.ok(u.x > 50);
+});
+
+test('after a U-turn past a junction, left and right are those of the way back', () => {
+  const r = cross(), u = new Runner(r, r.nearest(0, 5)); run(u, 20); assert.ok(u.y > 210, `${u.y}`);
+  u.uturn(); assert.ok(u.turn(1)); run(u, 40);
+  assert.ok(u.x < -50 && Math.abs(u.y - 200) < 0.1, `${u.x}, ${u.y}`);
+});
+
+test('a turn asked for while he is in another does not make him jump', () => {
+  for (let late = 0; late < 60; late++) {
+    const r = net([[[0, 0], [0, 60]]], [[[0, 60], [0, 900]]], [[[0, 60], [900, 60]]], [[[300, 60], [300, 900]]]), u = new Runner(r, r.nearest(0, 5)); let was = [u.x, u.y], step = 0;
+    const each = () => { step = Math.max(step, Math.hypot(u.x - was[0], u.y - was[1])); was = [u.x, u.y]; };
+    u.turn(1); while (u.s < 48 + late / 4) { u.step(1 / 60, true, false); each(); }
+    u.turn(-1); run(u, 3, true, false, each);
+    assert.ok(step <= TOP / 60 + 0.01, `a jump of ${step} when asked at metre ${48 + late / 4}`);
+  }
+});

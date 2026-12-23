@@ -4,8 +4,8 @@
 
 Open it on a phone: **https://usr-canis.github.io/huli/**
 
-Hold **Go** to run and **Brake** to stop; **Left** and **Right** choose the next turn; two fingers zoom. Tap the clock for sunrise, sunset
-or any hour, and the magnifier for another place. On a keyboard: the arrow keys.
+Hold **Go** to run and **Brake** to stop; **Left** and **Right** choose the next turn, and the button between them turns him round; two fingers zoom. Tap the clock for sunrise, sunset
+or any hour, and the magnifier for another place. On a keyboard: the arrow keys, and U to turn round.
 
 ## Run it yourself
 ```

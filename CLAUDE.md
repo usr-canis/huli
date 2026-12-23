@@ -8,7 +8,7 @@ It is free and open source (GPL v3 or later): no ads, no paid features. Data fre
 ## What it is
 - Exploring only. No game: no hunger, hunting, fights, other animals, missions, score or badges.
 - He stays strictly on the roads. He changes road only where roads really meet; a bridge or tunnel is not a junction.
-- Go, Brake, Left, Right. With no turn asked for he goes straight on; at a dead end he turns round. Up to 60 km/h.
+- Go, Brake, Left, Right, U-turn. With no turn asked for he goes straight on; at a dead end he turns round. Up to 60 km/h.
 - Speed, distance and time show, and the place and road he is on.
 - Real sun and moon, with its phases, at that place and time. The time can be moved to sunrise, sunset or any hour.
 - Anywhere in the world: a random town each time, another at a tap, or one searched for. No fixed city.
