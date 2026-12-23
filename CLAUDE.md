@@ -10,9 +10,13 @@ It is free and open source (GPL v3 or later): no ads, no paid features. Data fre
 - He stays strictly on the roads. He changes road only where roads really meet; a bridge or tunnel is not a junction.
 - Go, Brake, Left, Right, U-turn. With no turn asked for he goes straight on; at a dead end he turns round. Up to 60 km/h.
 - Speed, distance and time show, and the place and road he is on.
-- Real sun and moon, with its phases, at that place and time. The time can be moved to sunrise, sunset or any hour.
+- Real sun and moon, with its phases, at that place and time. Time and season are the real ones until changed in the small settings button: any hour, sunrise, sunset, any month.
 - Anywhere in the world: a random town each time, another at a tap, or one searched for. No fixed city.
 - The map is in 3D: houses and hills.
+
+## Look
+- The map fills the screen. Only the controls are large; everything else is a small pill.
+- With a mouse and keyboard there are no control buttons: the arrows do it.
 
 ## Quality
 - One spacing scale, 8, 16 and 24 px; everything on the page's edges lines up.

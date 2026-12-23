@@ -12,27 +12,35 @@ footer { bottom: calc(8px + env(safe-area-inset-bottom)); display: grid; gap: 8p
 button, input { font: inherit; color: inherit; border: 0; }
 button { cursor: pointer; } button:disabled { opacity: .4; }
 :focus-visible { outline: 3px solid var(--tiger); outline-offset: 2px; }
-.card { background: var(--paper); border-radius: 16px; box-shadow: 0 1px 6px #0003; }
+.card { background: var(--paper); border-radius: 20px; box-shadow: 0 1px 6px #0003; }
 svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; display: block; margin: auto; }
-.title { flex: 1; min-width: 0; height: 56px; padding: 0 16px; display: grid; align-content: center; }
-.title > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .title span { color: var(--soft); font-size: 14px; }
-#when { height: 56px; padding: 0 14px; display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; } .icon { width: 56px; height: 56px; }
-#phase { width: 14px; height: 14px; border-radius: 50%; background: var(--tiger); } #phase.moon { background: #EDEBDD; }
+.pill { background: var(--paper); border-radius: 18px; box-shadow: 0 1px 5px #0003; height: 36px; padding: 0 12px; display: flex; align-items: center; gap: 8px; font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.title { flex: 0 1 auto; min-width: 0; margin-right: auto; } .title > * { overflow: hidden; text-overflow: ellipsis; } .title strong { flex: 0 1 auto; min-width: 40%; } .title strong:has(+ :empty) { min-width: 0; } .title span { color: var(--soft); flex: 0 100 auto; min-width: 0; } .title :empty { display: none; }
+/* Small to look at, large enough to hit. */
+.icon { width: 36px; padding: 0; position: relative; flex: none; } .icon svg { width: 20px; height: 20px; } .icon::after { content: ""; position: absolute; inset: -6px -4px; }
+#phase { width: 12px; height: 12px; border-radius: 50%; background: var(--tiger); } #phase.moon { background: #EDEBDD; }
 #say { position: fixed; inset: 30% 24px auto; text-align: center; color: #F1EFE4; text-shadow: 0 1px 6px #000A; pointer-events: none; }
-#turn { justify-self: center; font-weight: 600; background: var(--paper); border-radius: 16px; padding: 6px 16px; box-shadow: 0 1px 6px #0003; } #turn:empty { visibility: hidden; }
-.figures { display: grid; grid-template-columns: repeat(3, 1fr); padding: 10px 16px; text-align: center; } .figures b { font-size: 26px; font-variant-numeric: tabular-nums; line-height: 1.1; display: block; } .figures span { color: var(--soft); font-size: 13px; }
-.pads { display: grid; grid-template-columns: 1fr 1fr 1fr 1.2fr 1.2fr; gap: 8px; } .pads button { height: 72px; font-weight: 600; font-size: 18px; touch-action: none; }
+#turn, #keys, .figures { justify-self: center; } #turn { font-weight: 600; } #turn:empty, #keys { display: none; }
+.figures { gap: 16px; color: var(--soft); } .figures b { color: var(--ink); font-size: 16px; } kbd { font: inherit; font-weight: 600; background: var(--line); border-radius: 6px; padding: 2px 7px; }
+.pads { display: grid; grid-template-columns: 1fr 1fr 1fr 1.2fr 1.2fr; gap: 8px; } .pads button { height: 64px; font-weight: 600; font-size: 17px; touch-action: none; }
 .pads .on { background: var(--tiger); color: #1B1712; } #go { box-shadow: inset 0 0 0 2px var(--tiger), 0 1px 6px #0003; }
 .credit { text-align: center; font-size: 11px; color: var(--ink); text-shadow: 0 0 3px var(--paper), 0 0 3px var(--paper), 0 0 3px var(--paper); } .credit a { color: inherit; text-decoration: none; }
 dialog { margin: auto auto 0; width: 100%; max-width: 512px; border: 0; border-radius: 24px 24px 0 0; padding: 24px 16px calc(24px + env(safe-area-inset-bottom)); background: var(--sheet); color: var(--ink); } dialog::backdrop { background: #0003; }
-dialog > * + * { margin-top: 16px; } h2 { font-size: 20px; } dialog small { color: var(--soft); display: block; }
-#hour { width: 100%; height: 32px; accent-color: var(--tiger); } .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+dialog > * + * { margin-top: 16px; } label { display: block; } label b { float: right; font-variant-numeric: tabular-nums; } h2 { font-size: 20px; } dialog small { color: var(--soft); display: block; }
+label input { width: 100%; height: 32px; accent-color: var(--tiger); } .row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .row button, .wide, form button, #found button { background: var(--line); border-radius: 12px; padding: 10px 16px; min-height: 48px; } .row b { display: block; font-size: 13px; font-weight: 400; color: var(--soft); }
 .wide { width: 100%; font-weight: 600; } form { display: flex; gap: 8px; } #text { flex: 1; min-width: 0; padding: 0 16px; border-radius: 12px; background: var(--line); user-select: text; -webkit-user-select: text; }
 #found { display: grid; gap: 8px; max-height: 40vh; overflow: auto; } #found:empty { display: none; } #found button { text-align: left; }
 /* A phone on its side: turns under the left thumb, Go under the right, the figures between them. */
 @media (max-height: 480px) and (min-width: 640px) {
-  header, footer { max-width: none; } .title { flex: 0 1 320px; } #when { margin-left: auto; }
+  header, footer { max-width: none; }
   .pads { grid-template-columns: 64px 64px 64px 1fr 88px 88px; } #brake { grid-column: 5; }
-  .figures { position: absolute; bottom: 23px; left: 50%; transform: translateX(-50%); width: min(264px, 100% - 432px); height: 72px; padding: 0 8px; align-content: center; } .figures b { font-size: 20px; }
+  .figures { position: absolute; bottom: 24px; }
 }
+/* With a keyboard the arrows do it all, and the map has the whole window. */
+@media (hover: hover) and (pointer: fine) {
+  header, footer { max-width: none; } .pads { display: none; } .figures { position: static; } body:not(.going) #keys { display: flex; }
+  dialog { margin: auto; border-radius: 24px; }
+}
+/* On a narrow phone there is room for one name: the road's, or the place's where the road has none. */
+@media (max-width: 480px) { .title span { display: none; } }

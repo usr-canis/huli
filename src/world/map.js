@@ -6,12 +6,12 @@ const DAWN = { sky: '#6D7FA0', haze: '#F0B684' };
 const part = (c, i) => parseInt(c.slice(1 + 2 * i, 3 + 2 * i), 16);
 export const mix = (a, b, f) => '#' + [0, 1, 2].map(i => Math.round(part(a, i) + (part(b, i) - part(a, i)) * f).toString(16).padStart(2, '0')).join('');
 
-/** The colours at a light, `lush` 0 to 1 for how green the land is: `day` 0 to 1, and the sun's height for the red of dawn and dusk. */
-export function colours(day, sunHeight, lush = 1) {
+/** The colours at a light, `lush` 0 to 1 for how green the land is, `gold` for leaves that have turned: `day` 0 to 1, and the sun's height for the red of dawn and dusk. */
+export function colours(day, sunHeight, lush = 1, gold = 0) {
   const c = Object.fromEntries(Object.keys(DAY).map(k => [k, mix(NIGHT[k], DAY[k], day)])), low = Math.max(0, 1 - Math.abs(sunHeight + 1) / 8);
   // The land as green as it is there now: dry grass where it is not.
   const dry = f => ({ ground: mix(c.ground, mix('#17160E', '#E9DFBF', day), f * 0.8), green: mix(c.green, mix('#1E1D10', '#CDBB84', day), f * 0.8) });
-  return { ...c, ...dry(Math.max(0, 1 - lush * 1.6)), sky: mix(c.sky, DAWN.sky, low * 0.6), haze: mix(c.haze, DAWN.haze, low * 0.8) };
+  return { ...c, ...dry(Math.max(0, 1 - lush * 1.6)), ...(gold > 0 && { green: mix(mix(c.green, mix('#1E1D10', '#CDBB84', day), Math.max(0, 1 - lush * 1.6) * 0.8), mix('#2B1D0C', '#D9A24E', day), gold * 0.6) }), sky: mix(c.sky, DAWN.sky, low * 0.6), haze: mix(c.haze, DAWN.haze, low * 0.8) };
 }
 
 const is = (...v) => ['in', ['get', 'class'], ['literal', v]], wide = (...s) => ['interpolate', ['exponential', 2], ['zoom'], ...s];

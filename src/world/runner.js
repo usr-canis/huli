@@ -40,9 +40,9 @@ export class Runner {
   /** Where he is: the middle between a little behind and a little ahead, so that he rounds a corner and never leaves the road. */
   #stand() { const a = this.at(this.s - REACH), b = this.at(this.s + REACH); this.x = (a[0] + b[0]) / 2; this.y = (a[1] + b[1]) / 2; return [a, b]; }
 
-  /** The next road to that side: -1 left, 1 right. Asked again it takes the one further round, and then none. */
+  /** The next road to that side: -1 left, 1 right, however late he is asked. Asked again it takes the one further round, if there is one. */
   turn(side) {
-    const from = Math.max(this.back, this.s + REACH + this.v * this.v / (2 * BRAKE)), again = this.asked?.side === side && this.asked.s > from ? this.asked : null;
+    const from = Math.max(this.back, this.s + REACH + 0.5 + this.v * 0.1), again = this.asked?.side === side && this.asked.s > from ? this.asked : null;
     // A turn he is about to take stays: undoing it now would pull the road from under him.
     if (this.asked?.s > from && !again) this.#take(this.asked.junction, this.asked.junction.straight);
     this.asked = null;
@@ -52,7 +52,7 @@ export class Runner {
       for (const j of list) {
         const than = again ? again.option.turn : j.straight.turn, o = j.options.filter(o => (o.turn - than) * side > 8 * DEG).sort((a, b) => (a.turn - b.turn) * side)[0];
         if (o) { this.#take(j, o); this.asked = { side, s: j.s, junction: j, option: o }; return true; }
-        if (again) { this.#take(j, j.straight); return false; }
+        if (again) { this.asked = again; return true; }
       }
       if (this.waiting) break;
     }

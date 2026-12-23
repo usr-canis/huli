@@ -15,6 +15,17 @@ export function sunTimes(lat, lon, ms, zone) {
   return out;
 }
 
+/**
+ * The moment to show at a place. `hour`: minutes on its clocks, 'rise', 'set', or null for now. `month`: 0 to 11, its latest one so
+ * that satellites have seen it, or null for now.
+ */
+export function moment({ hour = null, month = null }, lat, lon, zone, real) {
+  let ms = real;
+  if (month != null) { const d = new Date(real); if (d.getUTCMonth() !== month) { d.setUTCDate(Math.min(28, d.getUTCDate())); d.setUTCMonth(month); if (d > real) d.setUTCFullYear(d.getUTCFullYear() - 1); ms = +d; } }
+  if (typeof hour === 'string') hour = sunTimes(lat, lon, ms, zone)[hour];
+  return hour == null ? ms : ms + (hour - minutes(ms, zone)) * 60_000;
+}
+
 /** How long, as 4:05 or 1:04:05. */
 export function lasted(s) { const t = Math.floor(s), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, two = n => String(n).padStart(2, '0'); return h ? `${h}:${two(m)}:${two(t % 60)}` : `${m}:${two(t % 60)}`; }
 export const km = m => m < 100_000 ? (m / 1000).toFixed(m < 10_000 ? 2 : 1) : String(Math.round(m / 1000));

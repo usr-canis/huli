@@ -1,5 +1,5 @@
 // The roads as a network, from map tiles (after Hejje's RoadNet). Metres east and north of where the journey began.
-// Two roads connect where their ends meet, and where they touch or cross on the same level. A road above or below only passes.
+// Two roads connect where one ends at the other, and where they touch or cross on the same level. A road above or below only passes.
 import { decode, latOf, lonOf, nameOf, onTiles, Z } from './tiles.js';
 
 const CELL = 40, TOUCH = 1.6, SAME = 3, KY = 110_540;
@@ -91,8 +91,8 @@ export class Roads {
           if (q === p || seen.has(ref)) continue;
           seen.add(ref);
           const flat = q.level === p.level, end = (r, at) => at < TOUCH || at > r.length - TOUCH;
-          for (const e of [i, i + 1]) if (e === 0 || e === n - 1) { const h = onto(q, j, ...p.p[e]); if (h.d < TOUCH && (flat || end(q, h.along))) link(p.s[e], q, h.along); }
-          for (const e of [j, j + 1]) if (e === 0 || e === q.p.length - 1) { const h = onto(p, i, ...q.p[e]); if (h.d < TOUCH && (flat || end(p, h.along))) link(h.along, q, q.s[e]); }
+          for (const e of [i, i + 1]) if (e === 0 || e === n - 1) { const h = onto(q, j, ...p.p[e]); if (h.d < (flat || end(q, h.along) ? TOUCH : 1)) link(p.s[e], q, h.along); }
+          for (const e of [j, j + 1]) if (e === 0 || e === q.p.length - 1) { const h = onto(p, i, ...q.p[e]); if (h.d < (flat || end(p, h.along) ? TOUCH : 1)) link(h.along, q, q.s[e]); }
           if (flat) { const c = cross(p, i, q, j); if (c) link(c[0], q, c[1]); }
         }
       });

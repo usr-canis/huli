@@ -44,9 +44,22 @@ test('the brake stops him, and he stays', () => {
   const y = u.y; run(u, 2, false); assert.equal(u.y, y);
 });
 
-test('asking again takes the turn back', () => {
-  const r = cross(), u = new Runner(r, r.nearest(0, 5)); u.turn(1); assert.equal(u.turn(1), false); assert.equal(u.next, null); run(u, 25);
-  assert.ok(Math.abs(u.x) < 0.1 && u.y > 250);
+test('asking twice keeps the turn, or takes the road further round', () => {
+  const r = cross(), u = new Runner(r, r.nearest(0, 5)); u.turn(1); assert.ok(u.turn(1)); assert.ok(u.turn(1)); run(u, 25); assert.ok(u.x > 50, `${u.x}`);
+  const fork = net([[[0, 0], [0, 200]]], [[[0, 200], [0, 900]]], [[[0, 200], [500, 700]]], [[[0, 200], [900, 200]]]), w = new Runner(fork, fork.nearest(0, 5));
+  w.turn(1); w.turn(1); run(w, 25); assert.ok(w.x > 50 && Math.abs(w.y - 200) < 0.1, `${w.x}, ${w.y}`);
+});
+
+test('at full speed he still takes a side road five metres ahead', () => {
+  const r = net([[[0, 0], [0, 400]]], [[[0, 400], [0, 1200]]], [[[0, 400], [300, 400]]]), u = new Runner(r, r.nearest(0, 5)); let was = [u.x, u.y], step = 0;
+  while (u.s < 390) u.step(1 / 60, true, false);
+  assert.ok(u.v > 16, `${u.v}`); was = [u.x, u.y]; assert.ok(u.turn(1)); assert.ok(u.next.metres < 6);
+  run(u, 6, true, false, () => { step = Math.max(step, Math.hypot(u.x - was[0], u.y - was[1])); was = [u.x, u.y]; });
+  assert.ok(u.x > 15 && Math.abs(u.y - 400) < 0.1, `${u.x}, ${u.y}`); assert.ok(step <= TOP / 60 + 0.01, `a jump of ${step}`);
+});
+
+test('a small road that ends at another is joined to it, whatever level it is said to be on', () => {
+  const r = net([[[0, 0], [0, 900]]], [[[0, 200], [300, 200]], { level: -1 }]), u = new Runner(r, r.nearest(0, 5)); assert.ok(u.turn(1)); run(u, 20); assert.ok(u.x > 50);
 });
 
 test('he starts on a road that leads somewhere', () => {

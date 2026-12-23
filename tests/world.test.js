@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { light, moon, sun } from '../src/world/sky.js';
 import { gold, green } from '../src/world/season.js';
 import { dot, greenness, kind, periods } from '../src/world/land.js';
-import { clock, km, lasted, minutes, sunTimes } from '../src/world/clock.js';
+import { clock, km, lasted, minutes, moment, sunTimes } from '../src/world/clock.js';
 import { colours, mix } from '../src/world/map.js';
 
 const at = Date.parse, near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a}, expected ${b} ± ${by}`);
@@ -61,4 +61,14 @@ test('the clock is that of the place, and the sun rises when it does there', () 
 test('colours go from night to day', () => {
   assert.equal(mix('#000000', '#ffffff', 0.5), '#808080');
   assert.equal(colours(1, 60).ground.toUpperCase(), '#E6EAD8'); assert.equal(colours(0, -40).ground.toUpperCase(), '#0E1A13');
+});
+
+test('time and season are now, until they are chosen', () => {
+  const real = at('2026-12-23T10:00:00Z'), go = pick => moment(pick, 28.6, 77.2, 'Asia/Kolkata', real), iso = ms => new Date(ms).toISOString().slice(0, 16);
+  assert.equal(go({}), real);
+  assert.equal(iso(go({ month: 6 })), '2026-07-23T10:00', 'the last July'); assert.equal(go({ month: 11 }), real);
+  assert.equal(iso(moment({ month: 11 }, 28.6, 77.2, 'Asia/Kolkata', at('2026-03-31T10:00:00Z'))), '2025-12-28T10:00', 'a December that has been');
+  assert.equal(iso(go({ hour: 0 })), '2026-12-22T18:30', 'midnight in Delhi');
+  near(minutes(go({ hour: 'set', month: 6 }), 'Asia/Kolkata'), 19 * 60 + 17, 2, 'sunset in Delhi in July');
+  assert.equal(iso(moment({ hour: 'set' }, 69.65, 18.96, 'Europe/Oslo', at('2026-06-20T10:00:00Z'))), '2026-06-20T10:00', 'no sunset: as it is');
 });

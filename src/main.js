@@ -1,13 +1,13 @@
 // A tiger on the real roads of the world. The map draws it, `Runner` keeps him on the road, this joins them and the buttons.
 import TigerKit from './tiger/tiger.js';
-import { clock, km, lasted, minutes, sunTimes } from './world/clock.js';
+import { clock, km, lasted, minutes, moment, sunTimes } from './world/clock.js';
 import { Lights } from './world/lights.js';
 import { land } from './world/land.js';
 import { colours, style } from './world/map.js';
 import { anywhere, search } from './world/places.js';
 import { Roads } from './world/roads.js';
 import { Runner } from './world/runner.js';
-import { green } from './world/season.js';
+import { gold, green } from './world/season.js';
 import { light, moon, sun } from './world/sky.js';
 import { Tiles } from './world/tiles.js';
 
@@ -17,8 +17,8 @@ const NEAR = 19.3, LOW = 66, WIDE = 52, tiles = new Tiles(), lights = new Lights
 const GAIT = [[0, 0], [1.4, 12], [3.5, 30], [8, 55], [17, 80]];
 const gait = v => { let i = 1; while (i < GAIT.length - 1 && GAIT[i][0] < v) i++; const [a, b] = [GAIT[i - 1], GAIT[i]]; return a[1] + (b[1] - a[1]) * Math.min(1, (v - a[0]) / (b[0] - a[0])); };
 
-let map, tiger, mind, roads, he, zone = 'UTC', shift = asked.has('t') ? Date.parse(asked.get('t')) - Date.now() : 0, lush = 1, night = false, zoom = NEAR, time = 0, journey = 0, held = {};
-const now = () => Date.now() + shift, here = () => [roads.lat(he.y), roads.lon(he.x)];
+let map, tiger, mind, roads, he, zone = 'UTC', shift = 0, pick = {}, lush = 1, night = false, zoom = NEAR, time = 0, journey = 0, held = {};
+const TESTED = asked.has('t') ? Date.parse(asked.get('t')) - Date.now() : 0, real = () => Date.now() + TESTED, now = () => real() + shift, here = () => [roads.lat(he.y), roads.lon(he.x)];
 
 /** The map tiles around him: nine, so the road never ends before the next has come. */
 async function around(r, x, y) {
@@ -37,8 +37,7 @@ async function go(place) {
       if (mine !== journey) return;
       if (!hit || !place && r.buildings < 300) { if (place) throw Error(`There are no roads near ${place.name || 'there'}. Try another place.`); continue; }
       roads = r; he = new Runner(r, hit); time = 0; zone = tzlookup(at.lat, at.lon); zoom = NEAR; he.town = at.name; held = {};
-      lush = green(at.lat, now()); shine(); follow(); words();
-      land(at.lat, at.lon, now()).then(l => { if (mine === journey && l.green != null) { lush = l.green; shine(); } }).catch(() => {});
+      settle(); follow();
       await new Promise(done => { const t = setTimeout(done, 9000); map.once('idle', () => { clearTimeout(t); done(); }); });
       if (mine !== journey) return;
       say(''); document.body.classList.add('awake'); return;
@@ -48,10 +47,18 @@ async function go(place) {
 }
 let quiet; function say(text) { clearTimeout(quiet); $('say').textContent = text; if (text && he) quiet = setTimeout(() => { $('say').textContent = ''; }, 5000); }
 
+/** Sets the clock to what was chosen, or to now, and the land to that time of year. */
+let grown = 0;
+function settle() {
+  const [lat, lon] = here(), mine = ++grown; shift = moment(pick, lat, lon, zone, real()) - real();
+  lush = green(lat, now()); shine(); words();
+  land(lat, lon, now()).then(l => { if (mine === grown && l.green != null) { lush = l.green; shine(); } }).catch(() => {});
+}
+
 /** Light and colours for this moment and place. */
 let painted = '';
 function shine() {
-  const [lat, lon] = here(), t = now(), s = sun(lat, lon, t), m = moon(lat, lon, t), l = light(lat, lon, t), c = colours(Math.min(1, l.day + l.moon * 0.5), s.height, lush);
+  const [lat, lon] = here(), t = now(), s = sun(lat, lon, t), m = moon(lat, lon, t), l = light(lat, lon, t), c = colours(Math.min(1, l.day + l.moon * 0.5), s.height, lush, gold(lat, t));
   night = l.day < 0.35; document.body.classList.toggle('night', night);
   lights.sun = s; lights.moon = { ...m, south: lat < s.dec, day: l.day > 0.5 };
   if (JSON.stringify(c) !== painted) {
@@ -66,11 +73,13 @@ function shine() {
 
 function words() {
   const [lat, lon] = here(), road = roads.nameAt(he.x, he.y), place = roads.placeAt(he.x, he.y), m = minutes(now(), zone);
-  $('place').textContent = place || he.town; $('road').textContent = road || (place !== he.town && he.town) || 'Unnamed road';
+  $('road').textContent = road || place || he.town; $('place').textContent = road ? place || he.town : place !== he.town ? he.town : '';
   $('clock').textContent = clock(m); $('phase').className = night ? 'moon' : 'sun'; $('phase').style.setProperty('--age', lights.moon.age.toFixed(2));
-  if ($('sky').open && document.activeElement !== $('hour')) $('hour').value = m;
+  $('hour').value = m; $('hour-is').textContent = clock(m);
+  const month = +new Intl.DateTimeFormat('en', { timeZone: zone, month: 'numeric' }).format(now()) - 1; $('month').value = month;
+  $('month-is').textContent = new Intl.DateTimeFormat('en', { timeZone: zone, month: 'long', year: 'numeric' }).format(now());
   const day = sunTimes(lat, lon, now(), zone);
-  for (const [id, at] of [['rise', day.rise], ['set', day.set]]) { $(id).disabled = at == null; $(id).dataset.at = at ?? ''; $(id).querySelector('b').textContent = at == null ? '–' : clock(at); }
+  for (const [id, at] of [['rise', day.rise], ['set', day.set]]) { $(id).disabled = at == null; $(id).querySelector('b').textContent = at == null ? '–' : clock(at); }
 }
 function figures() {
   $('speed').textContent = Math.round(he.v * 3.6); $('far').textContent = km(he.run); $('time').textContent = lasted(time);
@@ -100,7 +109,7 @@ function frame(t) {
   const dt = Math.min(0.1, (t - last) / 1000); last = t;
   if (!he) return;
   he.step(dt, held.go, held.brake); mind.step(dt, gait(he.v), null, false);
-  if (he.v > 0) time += dt;
+  if (he.v > 0) { time += dt; document.body.classList.add('going'); }
   follow(dt); draw();
   if (t - slow > 250) {
     slow = t; figures();
@@ -134,10 +143,10 @@ function listen() {
 
   for (const [b, d] of [['when', 'sky'], ['find', 'where']]) $(b).onclick = () => { $(d).showModal(); if (he) words(); };
   document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
-  const at = m => { shift += (m - minutes(now(), zone)) * 60_000; shine(); words(); };
-  $('hour').oninput = e => at(+e.target.value);
-  for (const id of ['rise', 'set']) $(id).onclick = e => { at(+e.currentTarget.dataset.at); $('hour').value = e.currentTarget.dataset.at; };
-  $('real').onclick = () => { shift = 0; shine(); words(); $('hour').value = minutes(now(), zone); };
+  $('hour').oninput = e => { pick.hour = +e.target.value; settle(); };
+  $('month').oninput = e => { pick.month = +e.target.value; settle(); };
+  for (const id of ['rise', 'set']) $(id).onclick = () => { pick.hour = id; settle(); };
+  $('real').onclick = () => { pick = {}; settle(); };
   $('random').onclick = () => go();
   $('form').onsubmit = async e => {
     e.preventDefault(); const text = $('text').value.trim(); if (!text) return;
