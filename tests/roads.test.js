@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Roads } from '../src/world/roads.js';
+import { Runner, TOP } from '../src/world/runner.js';
+
+const net = (...lines) => { const r = new Roads(20, 80); for (const [p, more] of lines) r.road(p, more); return r; };
+const run = (u, seconds, go = true, brake = false, each = () => {}) => { for (let i = 0; i < seconds * 60; i++) { u.step(1 / 60, go, brake); each(); } };
+const cross = () => net([[[0, 0], [0, 200]]], [[[0, 200], [0, 900]]], [[[-900, 200], [0, 200]]], [[[0, 200], [900, 200]]]);
+
+test('he goes straight on when nothing is asked', () => {
+  const r = cross(), u = new Runner(r, r.nearest(0, 5)); run(u, 25);
+  assert.ok(Math.abs(u.x) < 0.1 && u.y > 250, `${u.x}, ${u.y}`);
+});
+
+test('he turns where he is asked to, and never leaves the road', () => {
+  for (const side of [-1, 1]) {
+    const r = cross(), u = new Runner(r, r.nearest(0, 5)); let off = 0, step = 0, was = [u.x, u.y];
+    assert.ok(u.turn(side)); assert.equal(u.next.side, side); assert.ok(Math.abs(u.next.metres - 195) < 1);
+    run(u, 25, true, false, () => { off = Math.max(off, r.nearest(u.x, u.y).d); step = Math.max(step, Math.hypot(u.x - was[0], u.y - was[1])); was = [u.x, u.y]; });
+    assert.ok(u.x * side > 50 && Math.abs(u.y - 200) < 0.1, `${u.x}, ${u.y}`); assert.equal(u.next, null);
+    assert.ok(off < 1.5, `off the road by ${off}`); assert.ok(step <= TOP / 60 + 0.01, `a jump of ${step}`);
+  }
+});
+
+test('he slows for a corner, and reaches 60 km/h on a straight', () => {
+  const r = cross(), u = new Runner(r, r.nearest(0, 5)); let corner = 99, top = 0; u.turn(1);
+  run(u, 40, true, false, () => { if (Math.abs(u.x) < 1.5 && Math.abs(u.y - 200) < 1.5) corner = Math.min(corner, u.v); top = Math.max(top, u.v); });
+  assert.ok(corner < 6, `${corner}`); assert.ok(Math.abs(top - TOP) < 0.2, `${top}`);
+});
+
+test('a bridge is not a junction', () => {
+  const r = net([[[0, 0], [0, 900]]], [[[-300, 200], [300, 200]], { level: 1 }]), u = new Runner(r, r.nearest(0, 5));
+  assert.equal(r.meets(r.pieces[0]).length, 0); assert.equal(u.turn(1), false);
+});
+
+test('at a dead end he turns round', () => {
+  const r = net([[[0, 0], [0, 120]]]), u = new Runner(r, r.nearest(0, 5)); let far = 0, spin = 0, was = u.heading;
+  run(u, 60, true, false, () => { far = Math.max(far, u.y); spin = Math.max(spin, Math.abs(u.heading - was)); was = u.heading; });
+  assert.ok(far > 115 && far <= 120.01, `${far}`); assert.ok(u.run > 250, `${u.run}`); assert.ok(spin < 0.07, `a snap of ${spin}`);
+});
+
+test('the brake stops him, and he stays', () => {
+  const r = cross(), u = new Runner(r, r.nearest(0, 5)); run(u, 6); assert.ok(u.v > 8); run(u, 4, false, true); assert.equal(u.v, 0);
+  const y = u.y; run(u, 2, false); assert.equal(u.y, y);
+});
+
+test('asking again takes the turn back', () => {
+  const r = cross(), u = new Runner(r, r.nearest(0, 5)); u.turn(1); assert.equal(u.turn(1), false); assert.equal(u.next, null); run(u, 25);
+  assert.ok(Math.abs(u.x) < 0.1 && u.y > 250);
+});
+
+test('he starts on a road that leads somewhere', () => {
+  const r = net([[[0, 0], [0, 40]]], [[[60, 0], [60, 6000]]]);
+  assert.equal(r.nearest(0, 5).piece.id, 0); assert.equal(r.start(0, 5).piece.id, 1); assert.equal(r.start(0, 5, 1e6), null);
+});

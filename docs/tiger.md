@@ -4,7 +4,8 @@
 one unit a metre. `tools/tiger/body.py` (numpy, scikit-image) makes the body again.
 
 - `new TigerKit.Mind()`, then `step(dt, speed, parked, calm)`: chooses the gait or the rest, and fills `pose`. Speeds are those of
-  Hejje's map, about 8.6 times his real metres a second (a real walk of 1.4 m/s is 12). Real speeds come with the new scene.
+  Hejje's map, about 8.6 times his real metres a second (a real walk of 1.4 m/s is 12);
+  `GAIT` in `src/main.js` turns one into the other.
 - `TigerKit.make(canvas, body).draw({pose, yaw, pitch, scale, dark, …})`: draws him, stripes painted by position, not from a picture.
 
 ## What was learnt making him
@@ -18,7 +19,4 @@ one unit a metre. `tools/tiger/body.py` (numpy, scikit-image) makes the body aga
 | Hind legs too far apart | They pushed off spread | Close under the body at push-off, open only as they swing forward |
 
 Walk and trot follow film of tigers. The run follows slow film of a **cheetah**: a tiger is heavier and flexes its back less, so
-find film of a galloping tiger before he is seen running up close.
-
-## Not made for close up
-He was made to be seen small, from behind and above. His face, fur, paws and jaw need making anew.
+find film of a galloping tiger if his run is worked on.

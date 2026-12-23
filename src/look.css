@@ -1,0 +1,38 @@
+:root { --paper: #FBFAF2EE; --sheet: #FBFAF2; --ink: #1B1712; --soft: #5B5A4C; --line: #1B171218; --tiger: #F07A1A; --edge: 16px; }
+.night { --paper: #141C17EE; --sheet: #141C17; --ink: #F1EFE4; --soft: #A9B5A6; --line: #F1EFE41C; --tiger: #FF8A1F; }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; background: #0A0F0C; color: var(--ink); font: 16px/1.35 system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+#world { position: fixed; inset: 0; opacity: 0; transition: opacity .8s; }
+#map { position: absolute !important; inset: 0; touch-action: none; }
+#tiger { position: absolute; left: 0; top: 0; pointer-events: none; }
+header, footer { position: fixed; left: max(var(--edge), env(safe-area-inset-left)); right: max(var(--edge), env(safe-area-inset-right)); max-width: 480px; margin: 0 auto; opacity: 0; pointer-events: none; transition: opacity .8s; }
+.awake :is(#world, header, footer) { opacity: 1; } .awake :is(header, footer) > * { pointer-events: auto; }
+header { top: calc(var(--edge) + env(safe-area-inset-top)); display: flex; gap: 8px; }
+footer { bottom: calc(8px + env(safe-area-inset-bottom)); display: grid; gap: 8px; }
+button, input { font: inherit; color: inherit; border: 0; }
+button { cursor: pointer; } button:disabled { opacity: .4; }
+:focus-visible { outline: 3px solid var(--tiger); outline-offset: 2px; }
+.card { background: var(--paper); border-radius: 16px; box-shadow: 0 1px 6px #0003; }
+svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; display: block; margin: auto; }
+.title { flex: 1; min-width: 0; height: 56px; padding: 0 16px; display: grid; align-content: center; }
+.title > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .title span { color: var(--soft); font-size: 14px; }
+#when { height: 56px; padding: 0 14px; display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; } .icon { width: 56px; height: 56px; }
+#phase { width: 14px; height: 14px; border-radius: 50%; background: var(--tiger); } #phase.moon { background: #EDEBDD; }
+#say { position: fixed; inset: 30% 24px auto; text-align: center; color: #F1EFE4; text-shadow: 0 1px 6px #000A; pointer-events: none; }
+#turn { justify-self: center; font-weight: 600; background: var(--paper); border-radius: 16px; padding: 6px 16px; box-shadow: 0 1px 6px #0003; } #turn:empty { visibility: hidden; }
+.figures { display: grid; grid-template-columns: repeat(3, 1fr); padding: 10px 16px; text-align: center; } .figures b { font-size: 26px; font-variant-numeric: tabular-nums; line-height: 1.1; display: block; } .figures span { color: var(--soft); font-size: 13px; }
+.pads { display: grid; grid-template-columns: 1fr 1fr 1.2fr 1.2fr; gap: 8px; } .pads button { height: 72px; font-weight: 600; font-size: 18px; touch-action: none; }
+.pads .on { background: var(--tiger); color: #1B1712; } #go { box-shadow: inset 0 0 0 2px var(--tiger), 0 1px 6px #0003; }
+.credit { text-align: center; font-size: 11px; color: var(--ink); text-shadow: 0 0 3px var(--paper), 0 0 3px var(--paper), 0 0 3px var(--paper); } .credit a { color: inherit; text-decoration: none; }
+dialog { margin: auto auto 0; width: 100%; max-width: 512px; border: 0; border-radius: 24px 24px 0 0; padding: 24px 16px calc(24px + env(safe-area-inset-bottom)); background: var(--sheet); color: var(--ink); } dialog::backdrop { background: #0003; }
+dialog > * + * { margin-top: 16px; } h2 { font-size: 20px; } dialog small { color: var(--soft); display: block; }
+#hour { width: 100%; height: 32px; accent-color: var(--tiger); } .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.row button, .wide, form button, #found button { background: var(--line); border-radius: 12px; padding: 10px 16px; min-height: 48px; } .row b { display: block; font-size: 13px; font-weight: 400; color: var(--soft); }
+.wide { width: 100%; font-weight: 600; } form { display: flex; gap: 8px; } #text { flex: 1; min-width: 0; padding: 0 16px; border-radius: 12px; background: var(--line); user-select: text; -webkit-user-select: text; }
+#found { display: grid; gap: 8px; max-height: 40vh; overflow: auto; } #found:empty { display: none; } #found button { text-align: left; }
+/* A phone on its side: turns under the left thumb, Go under the right, the figures between them. */
+@media (max-height: 480px) and (min-width: 560px) {
+  header, footer { max-width: none; } .title { flex: 0 1 320px; } #when { margin-left: auto; }
+  .pads { grid-template-columns: 72px 72px 1fr 88px 88px; } #brake { grid-column: 4; }
+  .figures { position: absolute; bottom: 23px; left: 50%; transform: translateX(-50%); width: min(264px, 100% - 368px); height: 72px; padding: 0 8px; align-content: center; } .figures b { font-size: 20px; }
+}

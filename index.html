@@ -3,23 +3,48 @@
 <head>
 <meta charset="utf-8">
 <title>Huli</title>
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="description" content="A tiger alone in a world without people.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Run as a tiger on the real roads of the world.">
+<meta name="theme-color" content="#0A0F0C">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23F07A1A'/><path d='M4 8l9 5-9 1zM28 8l-9 5 9 1zM5 19l8 0-7 4zM27 19l-8 0 7 4zM14 4h4l-2 8z' fill='%231B1712'/></svg>">
 <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
-<style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #0A0F0C; touch-action: none; user-select: none; -webkit-user-select: none; }
-  #world { position: fixed; inset: 0; opacity: 0; transition: opacity 4s ease; }
-  .awake #world { opacity: 1; }
-  #map { position: absolute; inset: 0; }
-  #tiger { position: absolute; left: 0; top: 0; pointer-events: none; }
-  #say { position: fixed; inset: auto 24px 48px; color: #A9B5A6; font: 16px/1.5 system-ui, sans-serif; text-align: center; transition: opacity 1s; }
-  .awake #say { opacity: 0; }
-</style>
+<link rel="stylesheet" href="src/look.css">
 </head>
 <body>
-<div id="world"><div id="map"></div><canvas id="tiger" aria-label="A tiger, seen from behind"></canvas></div>
+<div id="world"><div id="map"></div><canvas id="tiger" role="img" aria-label="A tiger, seen from behind"></canvas></div>
+<header>
+  <div class="card title"><strong id="place"></strong><span id="road"></span></div>
+  <button id="when" class="card" aria-label="Time of day"><i id="phase"></i><span id="clock"></span></button>
+  <button id="find" class="card icon" aria-label="Go somewhere else"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg></button>
+</header>
 <p id="say" role="status"></p>
+<footer>
+  <p id="turn" aria-live="polite"></p>
+  <div class="card figures">
+    <div><b id="speed">0</b><span>km/h</span></div><div><b id="far">0.00</b><span>km</span></div><div><b id="time">0:00</b><span>time</span></div>
+  </div>
+  <div class="pads">
+    <button id="left" class="card" aria-label="Turn left"><svg viewBox="0 0 24 24"><path d="M19 20v-7a4 4 0 0 0-4-4H5M10 4L5 9l5 5"/></svg></button>
+    <button id="right" class="card" aria-label="Turn right"><svg viewBox="0 0 24 24"><path d="M5 20v-7a4 4 0 0 1 4-4h10M14 4l5 5-5 5"/></svg></button>
+    <button id="brake" class="card">Brake</button>
+    <button id="go" class="card">Go</button>
+  </div>
+  <p class="credit"><a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://openmaptiles.org">© OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="https://github.com/usr-canis/huli#credits">More</a></p>
+</footer>
+<dialog id="sky" aria-label="Time of day">
+  <h2>Time of day</h2>
+  <input id="hour" type="range" min="0" max="1439" step="1" aria-label="Time of day">
+  <div class="row"><button id="rise">Sunrise<b></b></button><button id="set">Sunset<b></b></button><button id="real">Now<b>real time</b></button></div>
+</dialog>
+<dialog id="where" aria-label="Go somewhere">
+  <h2>Go somewhere</h2>
+  <form id="form"><input id="text" type="search" placeholder="City or place" aria-label="City or place" autocomplete="off" enterkeyhint="search"><button>Search</button></form>
+  <div id="found" role="status"></div>
+  <button id="random" class="wide">Somewhere random</button>
+  <small>What you search for is sent to OpenStreetMap's search.</small>
+</dialog>
 <script src="vendor/maplibre/maplibre-gl.js"></script>
+<script src="vendor/tz-lookup/tz.js"></script>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

@@ -2,9 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { light, moon, sun } from '../src/world/sky.js';
 import { gold, green } from '../src/world/season.js';
-import { angle, Glide } from '../src/world/glide.js';
 import { dot, greenness, kind, periods } from '../src/world/land.js';
-import { anywhere, RANGE, worth } from '../src/world/spawn.js';
+import { clock, km, lasted, minutes, sunTimes } from '../src/world/clock.js';
 import { colours, mix } from '../src/world/map.js';
 
 const at = Date.parse, near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a}, expected ${b} ± ${by}`);
@@ -50,26 +49,13 @@ test('satellite colours are read as kinds of land and greenness', () => {
   assert.deepEqual(dot(0, 0), { x: 128, y: 128, px: 0, py: 0 });
 });
 
-test('he moves smoothly: no jump at a new place, no step back, and the short way round', () => {
-  const g = new Glide(); g.fix([[20, 80]], 0, 1.4);
-  let was = g.y;
-  for (let i = 0; i < 300; i++) {
-    if (i % 60 === 59) g.fix([[g.lat - 0.000005, g.lon]], 0, 1.4);
-    g.step(1 / 60);
-    assert.ok(g.y >= was && g.y - was < 0.06, `frame ${i}: ${g.y - was}`); was = g.y;
-  }
-  near(angle(350, 10), 20, 1e-9, 'turn');
-});
-
-test('he wakes within the range, and away from earlier places', () => {
-  let n = 0; const random = () => (n = (n * 16807 + 11) % 2147483647) / 2147483647, before = [];
-  for (let i = 0; i < 200; i++) {
-    const a = anywhere(random, before.slice(-3)), [w, s, e, nn] = RANGE[a.region];
-    assert.ok(a.lon >= w && a.lon <= e && a.lat >= s && a.lat <= nn);
-    for (const [la, lo] of before.slice(-3)) assert.ok(Math.hypot((la - a.lat) * 110.54, (lo - a.lon) * 110.54 * Math.cos(a.lat * Math.PI / 180)) > 150);
-    before.push([a.lat, a.lon]);
-  }
-  assert.ok(worth({ buildings: 400, water: 1, green: 0 })); assert.ok(!worth({ buildings: 20, water: 1, green: 3 })); assert.ok(!worth({ buildings: 400, water: 0, green: 0 }));
+test('the clock is that of the place, and the sun rises when it does there', () => {
+  const t = at('2026-06-20T10:00:00Z');
+  assert.equal(clock(minutes(t, 'Europe/Paris')), '12:00'); assert.equal(clock(minutes(t, 'Asia/Kolkata')), '15:30');
+  const d = sunTimes(48.8566, 2.3522, t, 'Europe/Paris');
+  near(d.rise, 5 * 60 + 47, 2, 'sunrise in Paris'); near(d.set, 21 * 60 + 58, 2, 'sunset in Paris');
+  assert.deepEqual(sunTimes(69.65, 18.96, t, 'Europe/Oslo'), { rise: null, set: null }, 'midnight sun in Tromsø');
+  assert.equal(lasted(65.9), '1:05'); assert.equal(lasted(3725), '1:02:05'); assert.equal(km(1234), '1.23'); assert.equal(km(12345), '12.3');
 });
 
 test('colours go from night to day', () => {

@@ -1,24 +1,29 @@
 # Huli (ಹುಲಿ)
 
-*Huli* is Kannada for tiger. A game for the phone's browser: you are a tiger, alone, wandering a world without people. The world is
-the real map; the season, the sun and the moon are those of the place where you wake.
+*Huli* is Kannada for tiger. Run as a tiger on the real roads of the world, in 3D, under the sun and moon of that place.
 
-**It is at its very start.** What runs now only shows that the parts fit together. See [the plan](docs/PLAN.md).
+Open it on a phone: **https://usr-canis.github.io/huli/**
 
-## Run it
+Hold **Go** to run and **Brake** to stop; **Left** and **Right** choose the next turn; two fingers zoom. Tap the clock for sunrise, sunset
+or any hour, and the magnifier for another place. On a keyboard: the arrow keys.
+
+## Run it yourself
 ```
 npm start      # then open http://localhost:8080
 npm test       # needs Node 20 or newer
 ```
-Hold to walk, two fingers to trot, move sideways to turn; or the arrow keys, with shift to trot. For trying things out:
-`?at=43.12,131.92` chooses the place, `&t=2026-02-10T08:20:00Z` the time, `&h=10` the direction.
+For trying things out, `?at=43.12,131.92` chooses the place and `&t=2026-02-10T08:20:00Z` the time. How it works: [docs/PLAN.md](docs/PLAN.md).
 
-A place is chosen on your own device. The map, hills and satellite servers are asked for the tiles around it, as with any web map.
+## Privacy
+No accounts, no tracking, nothing kept. The map, hill and satellite servers are asked for the tiles around the tiger, and what you search
+for is sent to OpenStreetMap's search (Nominatim).
 
 ## Credits
 - Map: © [OpenMapTiles](https://openmaptiles.org) © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, served by [OpenFreeMap](https://openfreemap.org)
 - Hills: Terrain Tiles by Mapzen, AWS Open Data ([sources](https://github.com/tilezen/joerd/blob/master/docs/attribution.md))
 - Land cover and greenness: MODIS, by NASA's Global Imagery Browse Services (GIBS), part of ESDIS
+- Search: [Nominatim](https://nominatim.org), © OpenStreetMap contributors
+- Time zones: [tz-lookup](https://github.com/darkskyapp/tz-lookup) (CC0)
 - Drawn with [MapLibre GL JS](https://maplibre.org) ([its licence](vendor/maplibre/LICENSE.txt))
 - The tiger, the movement and the map's look come from [Hejje](https://github.com/usr-canis/hejje)
 

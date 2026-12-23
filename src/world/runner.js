@@ -1,0 +1,132 @@
+// He runs on the roads and nowhere else. The way ahead is always laid out along connected roads; he only moves on it.
+import { bend, pointOn } from './roads.js';
+
+const AHEAD = 160, REACH = 2, STUB = 6, BACK = 2.75, DEG = Math.PI / 180;
+/** Metres a second: fastest (60 km/h); how hard he speeds up, brakes, and leans into a corner. */
+export const TOP = 60 / 3.6;
+const SPIN = 200 * DEG, PUSH = 3.2, BRAKE = 8, SLOW = 4.5, LEAN = 6, CREEP = 1.2;
+
+export class Runner {
+  /** On `roads`, at the point of road `hit`, facing along it (`up`) or against it. */
+  constructor(roads, hit, up = true) {
+    this.roads = roads; this.v = 0; this.want = 0; this.s = 0; this.run = 0; this.asked = null; this.waiting = false;
+    // The way: points with their metre, the junctions on it, and the road it has got to.
+    const at = pointOn(hit.piece, hit.along);
+    this.way = [{ s: 0, x: at[0], y: at[1] }]; this.turns = []; this.end = { piece: hit.piece, along: hit.along, up };
+    this.lay(AHEAD); this.heading = this.#aim(0); this.#stand();
+  }
+
+  /** The junction where a turn was asked for, and how far it is. */
+  get next() { return this.asked && this.asked.s > this.s ? { side: this.asked.side, metres: this.asked.s - this.s } : null; }
+
+  /** One frame. `go` and `brake` are whether each is held. */
+  step(dt, go, brake) {
+    if (brake) this.want = Math.max(0, Math.min(this.want, this.v) - BRAKE * dt);
+    else if (go) this.want = Math.min(TOP, Math.max(this.want, CREEP) + PUSH * dt);
+    this.lay(this.s + AHEAD);
+    const may = Math.min(this.want, this.#limit());
+    this.v += Math.max(-BRAKE * 1.5 * dt, Math.min(PUSH * 1.2 * dt, may - this.v));
+    if (this.v < 0.02 && may === 0) this.v = 0;
+    const last = this.way.at(-1).s, was = this.s;
+    this.s = Math.min(last - 0.01, this.s + this.v * dt); this.run += Math.max(0, this.s - was);
+    if (this.asked && this.asked.s <= this.s) this.asked = null;
+    const [a, b] = this.#stand();
+    const to = Math.hypot(b[0] - a[0], b[1] - a[1]) > REACH / 2 ? Math.atan2(b[0] - a[0], b[1] - a[1]) : this.#aim(this.s + REACH);
+    if (this.v > 0) { const by = bend(this.heading, to) * (1 - Math.exp(-dt / 0.16)); this.heading += Math.max(-SPIN * dt, Math.min(SPIN * dt, by)); }
+    while (this.way.length > 2 && this.way[1].s < this.s - 60) this.way.shift();
+    while (this.turns.length && this.turns[0].s < this.s - 1) this.turns.shift();
+  }
+
+  /** Where he is: the middle between a little behind and a little ahead, so that he rounds a corner and never leaves the road. */
+  #stand() { const a = this.at(this.s - REACH), b = this.at(this.s + REACH); this.x = (a[0] + b[0]) / 2; this.y = (a[1] + b[1]) / 2; return [a, b]; }
+
+  /** The next road to that side: -1 left, 1 right. Asked again it takes the one further round, and then none. */
+  turn(side) {
+    const from = this.s + REACH + this.v * this.v / (2 * BRAKE), again = this.asked?.side === side && this.asked.s > from ? this.asked : null;
+    if (this.asked && !again) this.#take(this.asked.junction, this.asked.junction.straight);
+    this.asked = null;
+    for (let look = AHEAD; look <= 2000; look += 200) {
+      this.lay(this.s + look);
+      const list = again ? [again.junction] : this.turns.filter(j => j.s > from);
+      for (const j of list) {
+        const than = again ? again.option.turn : j.straight.turn, o = j.options.filter(o => (o.turn - than) * side > 8 * DEG).sort((a, b) => (a.turn - b.turn) * side)[0];
+        if (o) { this.#take(j, o); this.asked = { side, s: j.s, junction: j, option: o }; return true; }
+        if (again) { this.#take(j, j.straight); return false; }
+      }
+      if (this.waiting) break;
+    }
+    return false;
+  }
+
+  /** Lays the way on to metre `to`, straight on at every junction, round at a dead end. */
+  lay(to) {
+    this.waiting = false;
+    for (let i = 0; i < 400 && this.way.at(-1).s < to; i++) if (!this.#on()) { this.waiting = true; return; }
+  }
+
+  /** On to the next junction or the end of this road. False when the map there has not arrived. */
+  #on() {
+    const { piece: p, along, up } = this.end, sign = up ? 1 : -1, links = this.roads.meets(p), left = up ? p.length - along : along;
+    const ahead = links.map(l => ({ ...l, d: (l.along - along) * sign })).filter(l => l.d > (this.end.fresh ? SAME_SPOT : 0.01) && l.d <= left + 0.01);
+    const d = ahead.length ? Math.min(...ahead.map(l => l.d)) : left;
+    const here = along + sign * d, [x, y] = pointOn(p, here);
+    if (left - d < 0.5 && !this.roads.has(x, y) && this.roads.tiles.size) return false;
+    this.#draw(p, along, here);
+    const s = this.way.at(-1).s, came = this.#came(), options = [];
+    const add = (piece, at, dir) => {
+      const room = dir ? piece.length - at : at;
+      if (room < STUB && !this.roads.meets(piece).some(l => l.other !== p && (l.along - at) * (dir ? 1 : -1) > 0.01)) return;
+      const b = pointOn(piece, at + (dir ? 1 : -1) * Math.min(room, 8)), a = pointOn(piece, at);
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.5) return;
+      const turn = bend(came, Math.atan2(b[0] - a[0], b[1] - a[1]));
+      if (Math.abs(turn) > BACK) return;
+      // The same road drawn twice, where two tiles overlap, is one road.
+      const same = options.find(o => Math.abs(o.turn - turn) < 12 * DEG);
+      if (!same) options.push({ piece, along: at, up: dir, turn }); else if (room > (same.up ? same.piece.length - same.along : same.along) + 1 && same.piece !== p) Object.assign(same, { piece, along: at, up: dir, turn });
+    };
+    if (left - d > 0.5) add(p, here, up);
+    for (const l of ahead) if (l.d - d < SAME_SPOT) { add(l.other, l.at, true); add(l.other, l.at, false); }
+    if (!options.length) {
+      if (left - d > 0.5) { this.end = { piece: p, along: here, up, fresh: true }; return true; }
+      this.end = { piece: p, along: here, up: !up, fresh: true };
+      return p.length > 0.5;
+    }
+    const cost = o => Math.abs(o.turn) + (o.piece.cls === p.cls ? 0 : 20 * DEG), straight = options.reduce((a, b) => cost(b) < cost(a) ? b : a);
+    if (options.length > 1) this.turns.push({ s, x, y, options, straight });
+    this.end = { ...straight, fresh: true };
+    return true;
+  }
+
+  /** Cuts the way at a junction and goes on by `option`. */
+  #take(j, option) {
+    while (this.way.at(-1).s > j.s + 1e-6) this.way.pop();
+    this.turns = this.turns.filter(t => t.s <= j.s); this.end = { ...option, fresh: true };
+  }
+  #draw(p, from, to) {
+    const mid = p.s.map((s, i) => [s, p.p[i]]).filter(([s]) => s > Math.min(from, to) + 0.01 && s < Math.max(from, to) - 0.01);
+    if (to < from) mid.reverse();
+    for (const [x, y] of [...mid.map(m => m[1]), pointOn(p, to)]) { const l = this.way.at(-1), d = Math.hypot(x - l.x, y - l.y); if (d > 0.01) this.way.push({ s: l.s + d, x, y }); }
+  }
+  #came() { const s = this.way.at(-1).s, a = this.at(s - 6), b = this.way.at(-1); return s > 0.5 ? Math.atan2(b.x - a[0], b.y - a[1]) : this.#out(); }
+  #out() { const { piece, along, up } = this.end, a = pointOn(piece, along), b = pointOn(piece, along + (up ? 5 : -5)); return Math.atan2(b[0] - a[0], b[1] - a[1]); }
+  #aim(s) { const a = this.at(s), b = this.at(s + 3); return Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.01 ? Math.atan2(b[0] - a[0], b[1] - a[1]) : this.heading ?? 0; }
+
+  /** Where metre `s` of the way is. */
+  at(s) {
+    const w = this.way; if (s <= w[0].s) return [w[0].x, w[0].y];
+    let a = 0, b = w.length - 1; if (s >= w[b].s) return [w[b].x, w[b].y];
+    while (b - a > 1) { const m = a + b >> 1; if (w[m].s <= s) a = m; else b = m; }
+    const f = (s - w[a].s) / (w[b].s - w[a].s); return [w[a].x + f * (w[b].x - w[a].x), w[a].y + f * (w[b].y - w[a].y)];
+  }
+  /** How fast he may be now, so that every bend ahead can be taken, and the end of the known way is not overrun. */
+  #limit() {
+    let v = TOP; const last = this.way.at(-1).s;
+    for (let d = 0; d < 44 && this.s + d < last; d += 2) {
+      const a = this.at(this.s + d - 4), m = this.at(this.s + d), b = this.at(this.s + d + 4);
+      const k = Math.abs(bend(Math.atan2(m[0] - a[0], m[1] - a[1]), Math.atan2(b[0] - m[0], b[1] - m[1]))) / 4;
+      if (k > 0.01) v = Math.min(v, Math.sqrt(Math.max(CREEP, Math.sqrt(LEAN / k)) ** 2 + 2 * SLOW * d));
+    }
+    return this.waiting ? Math.min(v, Math.sqrt(2 * SLOW * Math.max(0, last - this.s - 4))) : v;
+  }
+}
+const SAME_SPOT = 2.5;

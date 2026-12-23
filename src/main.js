@@ -1,93 +1,162 @@
-// The first scene: he wakes somewhere, on the real map, under the real sun, and walks. It is here to show that the
-// parts work together, not how the game will look (docs/PLAN.md).
+// A tiger on the real roads of the world. The map draws it, `Runner` keeps him on the road, this joins them and the buttons.
 import TigerKit from './tiger/tiger.js';
-import { Glide } from './world/glide.js';
-import { colours, style } from './world/map.js';
-import { anywhere, worth } from './world/spawn.js';
-import { light, moon, sun } from './world/sky.js';
+import { clock, km, lasted, minutes, sunTimes } from './world/clock.js';
+import { Lights } from './world/lights.js';
 import { land } from './world/land.js';
+import { colours, style } from './world/map.js';
+import { anywhere, search } from './world/places.js';
+import { Roads } from './world/roads.js';
+import { Runner } from './world/runner.js';
 import { green } from './world/season.js';
+import { light, moon, sun } from './world/sky.js';
+import { Tiles } from './world/tiles.js';
 
-const $ = id => document.getElementById(id), asked = new URLSearchParams(location.search), R = Math.PI / 180;
-const CLOSE = 20.9, LOW = 72, WALK = 1.4, TROT = 3.5, clock = asked.has('t') ? Date.parse(asked.get('t')) : Date.now(), began = Date.now();
-const now = () => clock + Date.now() - began;
-const idle = map => new Promise(done => { const t = setTimeout(done, 15_000); map.once('idle', () => { clearTimeout(t); done(); }); });
-const read = k => { try { return JSON.parse(localStorage.getItem(k)) ?? []; } catch { return []; } };
+const $ = id => document.getElementById(id), asked = new URLSearchParams(location.search), DEG = 180 / Math.PI;
+const NEAR = 19.3, LOW = 66, WIDE = 52, tiles = new Tiles(), lights = new Lights();
+// The model's gaits go by the speeds of Hejje's map: his real walk, trot and run in metres a second, and what they are there.
+const GAIT = [[0, 0], [1.4, 12], [3.5, 30], [8, 55], [17, 80]];
+const gait = v => { let i = 1; while (i < GAIT.length - 1 && GAIT[i][0] < v) i++; const [a, b] = [GAIT[i - 1], GAIT[i]]; return a[1] + (b[1] - a[1]) * Math.min(1, (v - a[0]) / (b[0] - a[0])); };
 
-/** A town in the wild, somewhere in the range: found on the map itself. */
-async function wake(map) {
-  if (asked.has('at')) { const [lat, lon] = asked.get('at').split(',').map(Number); return { lat, lon }; }
-  const before = read('woke');
-  for (let i = 0; i < 12; i++) {
-    const a = anywhere(Math.random, before);
-    map.jumpTo({ center: [a.lon, a.lat], zoom: 8.5, pitch: 0 });
-    await idle(map);
-    const towns = map.querySourceFeatures('map', { sourceLayer: 'place', filter: ['in', ['get', 'class'], ['literal', ['town', 'city']]] });
-    if (!towns.length) continue;
-    const [lon, lat] = towns[Math.floor(Math.random() * towns.length)].geometry.coordinates;
-    map.jumpTo({ center: [lon, lat], zoom: 14 });
-    await idle(map);
-    // The map keeps many houses as one feature: what counts is how many outlines it holds.
-    const count = l => map.querySourceFeatures('map', { sourceLayer: l }).reduce((n, { geometry: g }) => n + (g.type.startsWith('Multi') ? g.coordinates.length : 1), 0);
-    if (!worth({ buildings: count('building'), water: count('water') + count('waterway'), green: count('landcover') + count('park') })) continue;
-    try { localStorage.setItem('woke', JSON.stringify([...before, [lat, lon]].slice(-20))); } catch { /* not kept, then */ }
-    return { lat, lon };
+let map, tiger, mind, roads, he, zone = 'UTC', shift = asked.has('t') ? Date.parse(asked.get('t')) - Date.now() : 0, lush = 1, night = false, zoom = NEAR, time = 0, journey = 0, held = {};
+const now = () => Date.now() + shift, here = () => [roads.lat(he.y), roads.lon(he.x)];
+
+/** The map tiles around him: nine, so the road never ends before the next has come. */
+async function around(r, x, y) {
+  const [a, b] = r.tileAt(x, y), todo = [];
+  for (const i of [0, -1, 1]) for (const j of [0, -1, 1]) if (!r.tiles.has(`${a + i}/${b + j}`)) todo.push([a + i, b + j]);
+  await Promise.all(todo.map(async ([i, j]) => r.add(i, j, await tiles.get(14, i, j))));
+}
+
+async function go(place) {
+  const mine = ++journey; say(place ? place.name ? `Going to ${place.name}…` : 'Going there…' : 'Finding a place…'); document.body.classList.remove('awake'); shut();
+  try {
+    for (let i = 0; i < 60; i++) {
+      const at = place ?? await anywhere(tiles); if (!at) continue;
+      const r = new Roads(at.lat, at.lon); await around(r, 0, 0);
+      const hit = r.start(0, 0);
+      if (mine !== journey) return;
+      if (!hit || !place && r.buildings < 300) { if (place) throw Error(`There are no roads near ${place.name || 'there'}. Try another place.`); continue; }
+      roads = r; he = new Runner(r, hit); time = 0; zone = tzlookup(at.lat, at.lon); zoom = NEAR; he.town = at.name; held = {};
+      lush = green(at.lat, now()); shine(); follow(); words();
+      land(at.lat, at.lon, now()).then(l => { if (mine === journey && l.green != null) { lush = l.green; shine(); } }).catch(() => {});
+      await new Promise(done => { const t = setTimeout(done, 9000); map.once('idle', () => { clearTimeout(t); done(); }); });
+      if (mine !== journey) return;
+      say(''); document.body.classList.add('awake'); return;
+    }
+    throw Error('No place found. Is there a connection?');
+  } catch (e) { console.error(e); if (mine === journey) { say(e.message.startsWith('There') || e.message.startsWith('No place') ? e.message : 'The map could not be loaded. Is there a connection?'); if (he) document.body.classList.add('awake'); else if (!$('where').open) $('where').showModal(); } }
+}
+let quiet; function say(text) { clearTimeout(quiet); $('say').textContent = text; if (text && he) quiet = setTimeout(() => { $('say').textContent = ''; }, 5000); }
+
+/** Light and colours for this moment and place. */
+let painted = '';
+function shine() {
+  const [lat, lon] = here(), t = now(), s = sun(lat, lon, t), m = moon(lat, lon, t), l = light(lat, lon, t), c = colours(Math.min(1, l.day + l.moon * 0.5), s.height, lush);
+  night = l.day < 0.35; document.body.classList.toggle('night', night);
+  lights.sun = s; lights.moon = { ...m, south: lat < s.dec, day: l.day > 0.5 };
+  if (JSON.stringify(c) !== painted) {
+    painted = JSON.stringify(c); const to = style(c);
+    for (const layer of to.layers) for (const [k, v] of Object.entries(layer.paint)) if (k.endsWith('color')) map.setPaintProperty(layer.id, k, v);
+    map.setSky(to.sky); $('map').style.backgroundColor = c.haze; // seen between the ground's far edge and the sky
   }
-  throw Error('No place found. Is there a connection?');
+  const by = s.height > -4 ? s : m;
+  map.setLight({ anchor: 'map', position: [1.5, by.az, Math.max(10, 90 - Math.max(8, by.height))], color: s.height > -4 && s.height < 8 ? '#FFE8D0' : '#FFFFFF', intensity: 0.12 + 0.16 * l.day });
+  map.triggerRepaint();
+}
+
+function words() {
+  const [lat, lon] = here(), road = roads.nameAt(he.x, he.y), place = roads.placeAt(he.x, he.y), m = minutes(now(), zone);
+  $('place').textContent = place || he.town; $('road').textContent = road || (place !== he.town && he.town) || 'Unnamed road';
+  $('clock').textContent = clock(m); $('phase').className = night ? 'moon' : 'sun'; $('phase').style.setProperty('--age', lights.moon.age.toFixed(2));
+  if ($('sky').open && document.activeElement !== $('hour')) $('hour').value = m;
+  const day = sunTimes(lat, lon, now(), zone);
+  for (const [id, at] of [['rise', day.rise], ['set', day.set]]) { $(id).disabled = at == null; $(id).dataset.at = at ?? ''; $(id).querySelector('b').textContent = at == null ? '–' : clock(at); }
+}
+function figures() {
+  $('speed').textContent = Math.round(he.v * 3.6); $('far').textContent = km(he.run); $('time').textContent = lasted(time);
+  const n = he.next; $('left').classList.toggle('on', n?.side === -1); $('right').classList.toggle('on', n?.side === 1);
+  $('turn').textContent = n ? `${n.side < 0 ? 'Left' : 'Right'} in ${n.metres < 1000 ? Math.max(10, Math.round(n.metres / 10) * 10) + ' m' : (n.metres / 1000).toFixed(1) + ' km'}` : he.waiting && he.v < 1 ? 'Loading the road…' : '';
+}
+
+let bearing = 0;
+function follow(dt = 1e3) {
+  const [lat, lon] = here(), to = he.heading * DEG, by = ((to - bearing) % 360 + 540) % 360 - 180;
+  bearing += by * (1 - Math.exp(-dt / 0.45));
+  // Faster, and the view draws back a little.
+  map.jumpTo({ center: [lon, lat], zoom: zoom - 0.5 * he.v / 17, pitch: LOW, bearing, padding: { top: innerHeight * (innerHeight < 480 ? 0 : 0.22), bottom: 0, left: 0, right: 0 } });
+}
+function draw() {
+  const [lat, lon] = here(), h = he.heading, step = 1, p = map.project([lon, lat]), kx = roads.kx, q = map.project([lon + Math.cos(h) * step / kx, lat - Math.sin(h) * step / 110_540]);
+  // As large as life when near; from further off never too small to see.
+  const metre = Math.max(Math.hypot(q.x - p.x, q.y - p.y) / step, 27 + 5 * (map.getZoom() - 18)), size = Math.ceil(metre * 5 / 20) * 20, dpr = Math.min(2.5, devicePixelRatio), c = $('tiger');
+  if (c.width !== Math.round(size * dpr)) { c.width = c.height = Math.round(size * dpr); c.style.width = c.style.height = size + 'px'; }
+  c.style.transform = `translate(${p.x - size / 2}px,${p.y - size / 2}px)`;
+  tiger.draw({ pose: mind.pose, yaw: h - bearing / DEG + (mind.turn || 0), pitch: (90 - LOW) / DEG + 0.17, scale: metre * dpr, dark: night, tt: mind.tt || 0, outline: 1, breath: mind.breath, shut: false });
+}
+
+let last = 0, slow = 0, lit = 0, fetching = false;
+function frame(t) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (t - last) / 1000); last = t;
+  if (!he) return;
+  he.step(dt, held.go, held.brake); mind.step(dt, gait(he.v), null, false);
+  if (he.v > 0) time += dt;
+  follow(dt); draw();
+  if (t - slow > 250) {
+    slow = t; figures();
+    if (!fetching) { const r = roads; fetching = true; around(r, he.x, he.y).catch(() => {}).finally(() => { fetching = false; }); }
+  }
+  if (t - lit > 2000) { lit = t; shine(); words(); }
+}
+
+// Buttons, and the same on a keyboard.
+const shut = () => document.querySelectorAll('dialog[open]').forEach(d => d.close());
+function hold(id, name) {
+  const b = $(id), set = on => { held[name] = on; b.classList.toggle('on', on); };
+  b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); set(true); });
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, () => set(false));
+}
+const turn = side => { if (he && !he.turn(side)) say(`No road to the ${side < 0 ? 'left' : 'right'} soon.`); if (he) figures(); };
+function listen() {
+  hold('go', 'go'); hold('brake', 'brake');
+  $('left').onclick = () => turn(-1); $('right').onclick = () => turn(1);
+  const keys = { ArrowUp: 'go', w: 'go', ArrowDown: 'brake', s: 'brake', ' ': 'brake' };
+  addEventListener('keydown', e => { if (e.target.matches('input') || document.querySelector('dialog[open]')) return; if (keys[e.key]) { held[keys[e.key]] = true; e.preventDefault(); } else if (!e.repeat && ['ArrowLeft', 'a'].includes(e.key)) turn(-1); else if (!e.repeat && ['ArrowRight', 'd'].includes(e.key)) turn(1); });
+  addEventListener('keyup', e => { if (keys[e.key]) held[keys[e.key]] = false; });
+  addEventListener('blur', () => { held = {}; });
+  // Two fingers, or the wheel, for nearer and further.
+  const f = new Map(); let gap = 0; const m = $('map'), apart = () => { const [a, b] = f.values(); return Math.hypot(a[0] - b[0], a[1] - b[1]); }, by = d => { zoom = Math.min(20.5, Math.max(16, zoom + d)); };
+  m.addEventListener('pointerdown', e => { f.set(e.pointerId, [e.clientX, e.clientY]); if (f.size === 2) gap = apart(); });
+  m.addEventListener('pointermove', e => { if (!f.has(e.pointerId)) return; f.set(e.pointerId, [e.clientX, e.clientY]); if (f.size === 2) { const g = apart(); by(Math.log2(g / gap)); gap = g; } });
+  for (const n of ['pointerup', 'pointercancel', 'pointerleave']) m.addEventListener(n, e => f.delete(e.pointerId));
+  m.addEventListener('wheel', e => by(-e.deltaY / 400), { passive: true });
+
+  for (const [b, d] of [['when', 'sky'], ['find', 'where']]) $(b).onclick = () => { $(d).showModal(); if (he) words(); };
+  document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
+  const at = m => { shift += (m - minutes(now(), zone)) * 60_000; shine(); words(); };
+  $('hour').oninput = e => at(+e.target.value);
+  for (const id of ['rise', 'set']) $(id).onclick = e => { at(+e.currentTarget.dataset.at); $('hour').value = e.currentTarget.dataset.at; };
+  $('real').onclick = () => { shift = 0; shine(); words(); $('hour').value = minutes(now(), zone); };
+  $('random').onclick = () => go();
+  $('form').onsubmit = async e => {
+    e.preventDefault(); const text = $('text').value.trim(); if (!text) return;
+    $('found').textContent = 'Searching…';
+    try {
+      const list = await search(text); $('found').textContent = list.length ? '' : 'Nothing found by that name.';
+      for (const p of list) { const b = document.createElement('button'), s = document.createElement('small'); b.type = 'button'; b.textContent = p.name; s.textContent = p.where; b.append(s); b.onclick = () => go(p); $('found').append(b); }
+    } catch { $('found').textContent = 'The search did not answer. Try again in a moment.'; }
+  };
 }
 
 async function begin() {
-  const map = new maplibregl.Map({ container: 'map', style: style(colours(1, 40)), interactive: false, attributionControl: { compact: true }, maxPitch: 80, maxZoom: 22, fadeDuration: 0, center: [90, 25], zoom: 3 });
-  await new Promise(ok => map.once('load', ok));
-  const [body, at] = await Promise.all([fetch('src/tiger/tiger.json').then(r => r.json()), wake(map)]);
-  const canvas = $('tiger'), tiger = TigerKit.make(canvas, body), mind = new TigerKit.Mind(), glide = new Glide();
-  if (!tiger) throw Error('This phone cannot draw him.');
-  let heading = asked.has('h') ? +asked.get('h') : Math.random() * 360, want = 0, turn = 0, last = 0, fixed = 0, lit = 0;
-  glide.fix([[at.lat, at.lon]], heading, 0);
-  map.jumpTo({ center: [at.lon, at.lat], zoom: CLOSE, pitch: LOW, bearing: heading });
-
-  // Hold to walk, two fingers to trot, move sideways to turn. On a keyboard: arrows, and shift to trot.
-  const down = new Map(), keys = new Set();
-  const go = () => { want = down.size > 1 || keys.has('Shift') && keys.has('ArrowUp') ? TROT : down.size || keys.has('ArrowUp') ? WALK : 0; };
-  addEventListener('pointerdown', e => { down.set(e.pointerId, [e.clientX, e.clientX]); go(); });
-  addEventListener('pointermove', e => { const d = down.get(e.pointerId); if (d) d[1] = e.clientX; });
-  for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { down.delete(e.pointerId); go(); });
-  addEventListener('keydown', e => { keys.add(e.key); go(); });
-  addEventListener('keyup', e => { keys.delete(e.key); go(); });
-
-  let night = false;
-  function shine() {
-    const s = sun(glide.lat, glide.lon, now()), l = light(glide.lat, glide.lon, now()), c = colours(Math.min(1, l.day + l.moon), s.height);
-    night = l.day < 0.35;
-    map.setStyle(style(c), { diff: true });
-  }
-  shine();
-
-  function frame(t) {
-    requestAnimationFrame(frame);
-    const dt = Math.min(0.1, (t - last) / 1000); last = t;
-    const [first] = down.values(), side = first ? Math.max(-1, Math.min(1, (first[1] - first[0]) / 90)) : keys.has('ArrowRight') - keys.has('ArrowLeft');
-    turn += (side * 50 - turn) * (1 - Math.exp(-dt / 0.25));
-    if (glide.v > 0) heading = (heading + turn * dt + 360) % 360;
-    if (t - fixed > 100) { fixed = t; glide.fix([[glide.lat, glide.lon]], heading, want); }
-    glide.step(dt);
-    // The model's gaits go by the speeds of Hejje's map: a real walk of 1.4 m/s is its 12 km/h.
-    mind.step(dt, want * 8.6, null, false);
-    if (t - lit > 30_000) { lit = t; shine(); }
-    map.jumpTo({ center: [glide.lon, glide.lat], bearing: glide.heading, zoom: CLOSE, pitch: LOW });
-
-    // One unit of the model is a metre, as large as the map's own metre where he stands.
-    const h = glide.heading * R, step = 0.5, p = map.project([glide.lon, glide.lat]);
-    const q = map.project([glide.lon + Math.cos(h) * step / (111320 * Math.cos(glide.lat * R)), glide.lat - Math.sin(h) * step / 110540]);
-    const metre = Math.hypot(q.x - p.x, q.y - p.y) / step, side2 = Math.ceil(metre * 5), dpr = Math.min(2.5, devicePixelRatio);
-    if (canvas.width !== Math.round(side2 * dpr)) { canvas.width = canvas.height = Math.round(side2 * dpr); canvas.style.width = canvas.style.height = side2 + 'px'; }
-    canvas.style.transform = `translate(${p.x - side2 / 2}px,${p.y - side2 / 2}px)`;
-    tiger.draw({ pose: mind.pose, yaw: mind.turn * 1.8, pitch: (90 - LOW) * R + 0.12, scale: metre * dpr, dark: night, tt: mind.tt || 0, outline: 1, breath: mind.breath, shut: false });
-  }
-  requestAnimationFrame(t => { last = t; frame(t); });
-  document.body.classList.add('awake');
-  const what = await land(at.lat, at.lon, now()), m = moon(at.lat, at.lon, now());
-  // For whoever builds it, never for the player.
-  console.info('huli', JSON.stringify({ at: [+at.lat.toFixed(3), +at.lon.toFixed(3)], land: what, usual: +green(at.lat, now()).toFixed(2), sun: Math.round(sun(at.lat, at.lon, now()).height), moon: +m.lit.toFixed(2) }));
+  map = new maplibregl.Map({ container: 'map', style: style(colours(1, 40)), interactive: false, attributionControl: false, maxPitch: 80, maxZoom: 21, fadeDuration: 0, center: [20, 30], zoom: 2, canvasContextAttributes: { antialias: true } });
+  const [body] = await Promise.all([fetch('src/tiger/tiger.json').then(r => r.json()), new Promise(ok => map.once('load', ok))]);
+  map.addLayer(lights, 'ground'); map.setVerticalFieldOfView(WIDE);
+  if (asked.has('at')) window.huli = { map, lights }; // for trying things out
+  tiger = TigerKit.make($('tiger'), body); mind = new TigerKit.Mind();
+  if (!tiger) { say('This phone cannot draw him.'); return; }
+  listen(); requestAnimationFrame(t => { last = t; frame(t); });
+  const [lat, lon] = (asked.get('at') ?? '').split(',').map(Number);
+  await go(asked.has('at') ? { lat, lon, name: '' } : undefined);
 }
-begin().catch(e => { $('say').textContent = e.message; console.error(e); });
+begin().catch(e => { console.error(e); say('The map could not be loaded. Is there a connection?'); });
