@@ -29,21 +29,21 @@ export class Roads {
     const shape = line => line.map(([a, b]) => [this.x(lonOf(tx + a)), this.y(latOf(ty + b))]);
     for (const f of l.building ?? []) this.buildings += f.rings;
     for (const f of l.place ?? []) if (nameOf(f.tags)) this.places.push({ at: shape(f.lines[0])[0], name: nameOf(f.tags), kind: f.tags.class });
-    for (const f of l.transportation_name ?? []) if (nameOf(f.tags) && ROADS.has(f.tags.class)) for (const line of f.lines) this.names.push({ name: nameOf(f.tags), p: shape(line) });
+    for (const f of l.transportation_name ?? []) if (nameOf(f.tags) && ROADS.has(f.tags.class)) for (const line of f.lines) this.names.push({ name: nameOf(f.tags), ref: f.tags.ref, p: shape(line) });
     for (const { tags: t, lines } of l.transportation ?? []) {
       if (!ROADS.has(t.class)) continue;
       for (const line of lines) {
         const p = shape(line).filter((q, i, a) => !i || Math.hypot(q[0] - a[i - 1][0], q[1] - a[i - 1][1]) > 0.05);
-        if (p.length > 1) this.road(p, { cls: t.class, level: t.layer ?? (t.brunnel === 'bridge' ? 1 : t.brunnel === 'tunnel' ? -1 : 0) });
+        if (p.length > 1) this.road(p, { cls: t.class, surface: t.surface, oneway: t.oneway, toll: t.toll, service: t.service, brunnel: t.brunnel, level: t.layer ?? (t.brunnel === 'bridge' ? 1 : t.brunnel === 'tunnel' ? -1 : 0) });
       }
     }
   }
 
   /** One line of road, in metres. */
-  road(p, { cls = 'minor', level = 0 } = {}) {
+  road(p, { cls = 'minor', level = 0, ...more } = {}) {
     const s = [0], id = this.pieces.length;
     for (let i = 1; i < p.length; i++) s.push(s[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
-    this.pieces.push({ id, p, s, cls, level, length: s.at(-1) }); this.links.clear();
+    this.pieces.push({ ...more, id, p, s, cls, level, length: s.at(-1) }); this.links.clear();
     for (let i = 0; i < p.length - 1; i++) this.#over(p[i], p[i + 1], 0, k => { if (!this.cells.has(k)) this.cells.set(k, []); this.cells.get(k).push([id, i]); });
   }
   #over(a, b, wide, f) {
@@ -103,7 +103,8 @@ export class Roads {
   }
 
   /** The name of the road at a point, or ''. */
-  nameAt(x, y, within = 15) { return near(this.names, n => { let d = 1e9; for (let i = 0; i < n.p.length - 1; i++) d = Math.min(d, off(n.p[i], n.p[i + 1], x, y)[0]); return d; }, within)?.name ?? ''; }
+  nameAt(x, y, within = 15) { return this.namedAt(x, y, within)?.name ?? ''; }
+  namedAt(x, y, within = 15) { return near(this.names, n => { let d = 1e9; for (let i = 0; i < n.p.length - 1; i++) d = Math.min(d, off(n.p[i], n.p[i + 1], x, y)[0]); return d; }, within); }
   /** The village, quarter or town around a point, or ''. */
   placeAt(x, y, kinds = ['suburb', 'quarter', 'neighbourhood', 'village', 'hamlet', 'town', 'city'], within = 4000) {
     return near(this.places.filter(p => kinds.includes(p.kind)), p => Math.hypot(p.at[0] - x, p.at[1] - y), within)?.name ?? '';

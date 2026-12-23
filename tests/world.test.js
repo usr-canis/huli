@@ -5,6 +5,8 @@ import { gold, green } from '../src/world/season.js';
 import { dot, greenness, kind, periods } from '../src/world/land.js';
 import { clock, km, lasted, minutes, moment, sunTimes } from '../src/world/clock.js';
 import { colours, mix } from '../src/world/map.js';
+import { Trees } from '../src/world/trees.js';
+import { Where, facts } from '../src/world/where.js';
 
 const at = Date.parse, near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a}, expected ${b} ± ${by}`);
 
@@ -60,7 +62,7 @@ test('the clock is that of the place, and the sun rises when it does there', () 
 
 test('colours go from night to day', () => {
   assert.equal(mix('#000000', '#ffffff', 0.5), '#808080');
-  assert.equal(colours(1, 60).ground.toUpperCase(), '#E6EAD8'); assert.equal(colours(0, -40).ground.toUpperCase(), '#0E1A13');
+  assert.equal(colours(1, 60).ground.toUpperCase(), '#DFE0C8'); assert.equal(colours(0, -40).ground.toUpperCase(), '#121A1B');
 });
 
 test('time and season are now, until they are chosen', () => {
@@ -71,4 +73,23 @@ test('time and season are now, until they are chosen', () => {
   assert.equal(iso(go({ hour: 0 })), '2026-12-22T18:30', 'midnight in Delhi');
   near(minutes(go({ hour: 'set', month: 6 }), 'Asia/Kolkata'), 19 * 60 + 17, 2, 'sunset in Delhi in July');
   assert.equal(iso(moment({ hour: 'set' }, 69.65, 18.96, 'Europe/Oslo', at('2026-06-20T10:00:00Z'))), '2026-06-20T10:00', 'no sunset: as it is');
+});
+
+test('a tree stays where it is as he goes by', () => {
+  const t = new Trees(); t.at = () => 1; const where = f => new Set(f.features.map(x => x.geometry.coordinates[0][0].map(v => v.toFixed(7)).join()));
+  const a = where(t.near(47.0002, 8.0002, 100)), b = where(t.near(47.0003, 8.0004, 200)); assert.ok(a.size > 100);
+  assert.ok([...a].filter(k => !b.has(k)).length < a.size * 0.02);
+  t.at = () => 3; assert.equal(t.near(47, 8, 100).features.length, 0);
+});
+
+test('the road is told in words, and only details of that very road', () => {
+  const piece = { cls: 'primary', oneway: 1, brunnel: 'bridge' }, seen = { road: 'Oike Street', type: 'primary', tags: { lanes: '3', maxspeed: '50', surface: 'asphalt' } };
+  assert.deepEqual(facts(piece, 'Oike Street', seen), [['Kind', 'Main road'], ['Speed limit', '50 km/h'], ['Lanes', '3'], ['Surface', 'Asphalt'], ['Direction', 'One way'], ['On', 'A bridge']]);
+  assert.deepEqual(facts(piece, 'Other Street', seen), [['Kind', 'Main road'], ['Direction', 'One way'], ['On', 'A bridge']]);
+});
+
+test('the search is asked seldom', async () => {
+  let n = 0; const w = new Where(async () => (n++, { ok: true, json: async () => ({ category: 'highway', type: 'primary', address: { road: 'A', suburb: 'B', city: 'C', country: 'D' } }) }));
+  assert.deepEqual((await w.look(10, 10, 60, 10000)).area, ['B', 'C', 'D']);
+  await w.look(10.0001, 10, 60, 60000); await w.look(10.1, 10, 60, 13000); assert.equal(n, 1); await w.look(10.1, 10, 60, 15000); assert.equal(n, 2);
 });

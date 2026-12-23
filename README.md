@@ -16,7 +16,7 @@ For trying things out, `?at=43.12,131.92` chooses the place and `&t=2026-02-10T0
 
 ## Privacy
 No accounts, no tracking, nothing kept. The map, hill and satellite servers are asked for the tiles around the tiger, and what you search
-for is sent to OpenStreetMap's search (Nominatim).
+for and where the tiger is are sent to OpenStreetMap's search (Nominatim).
 
 ## Credits
 - Map: © [OpenMapTiles](https://openmaptiles.org) © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, served by [OpenFreeMap](https://openfreemap.org)

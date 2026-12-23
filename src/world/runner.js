@@ -1,5 +1,6 @@
 // He runs on the roads and nowhere else. The way ahead is always laid out along connected roads; he only moves on it.
 import { bend, pointOn } from './roads.js';
+import { Wander } from './wander.js';
 
 const AHEAD = 160, REACH = 2, STUB = 6, BACK = 2.75, DEG = Math.PI / 180;
 /** Metres a second: fastest (60 km/h); how hard he speeds up, brakes, and leans into a corner. */
@@ -9,11 +10,37 @@ const SPIN = 200 * DEG, PUSH = 3.2, BRAKE = 8, SLOW = 4.5, LEAN = 6, CREEP = 1.2
 export class Runner {
   /** On `roads`, at the point of road `hit`, facing along it (`up`) or against it. */
   constructor(roads, hit, up = true) {
-    this.roads = roads; this.v = 0; this.want = 0; this.s = 0; this.run = 0; this.asked = null; this.waiting = false; this.back = -1;
+    this.roads = roads; this.v = 0; this.want = 0; this.s = 0; this.run = 0; this.asked = null; this.waiting = false; this.back = -1; this.wander = null; this.plan = [];
     // The way: points with their metre and the road they are on, the junctions on it, and the road it has got to.
     const at = pointOn(hit.piece, hit.along);
     this.way = [{ s: 0, x: at[0], y: at[1] }]; this.turns = []; this.end = { piece: hit.piece, along: hit.along, up };
     this.lay(AHEAD); this.heading = this.#aim(0); this.#stand();
+  }
+
+  /** The road under his feet, as the map has it. */
+  get road() { return this.way.find(p => p.s > this.s && p.piece)?.piece ?? this.end.piece; }
+
+  /** Lets him find his own way, at an easy pace, until `settle`. */
+  roam(random = Math.random) {
+    this.asked = null; this.wander = new Wander(this.roads, this.heading, random); this.pace = 0;
+    for (let s = this.way[0].s; s <= this.way.at(-1).s; s += 4) this.wander.mark(...this.at(s));
+  }
+  /** Ends it: from here on he goes straight, or where he is asked to. */
+  settle() {
+    if (!this.wander) return;
+    this.wander = null; this.plan = []; this.search = null;
+    const m = this.s + REACH + 1, i = this.way.findIndex(p => p.s > m); if (i < 1) return;
+    const { piece, along, up, s } = this.way[i], [x, y] = this.at(m), road = { piece, along: along - (up ? 1 : -1) * (s - m), up };
+    this.way.splice(i, Infinity, { s: m, x, y, ...road }); this.turns = this.turns.filter(t => t.s <= m); this.end = road; this.lay(this.s + AHEAD);
+  }
+  #roam(dt) {
+    const { wander: w } = this, ahead = this.way.at(-1).s - this.s + this.plan.reduce((n, l) => n + Math.abs(l.to - l.from), 0);
+    if (!this.search && !this.lost && ahead < 450) { const l = this.plan.at(-1); this.search = w.find(l ? { piece: l.piece, along: l.to, up: l.to > l.from } : this.end); }
+    // A little of the search in every frame, so that nothing stutters.
+    for (const until = performance.now() + 3; this.search && performance.now() < until;) { const r = this.search.next(); if (r.done) { this.search = null; if (r.value) this.plan.push(...r.value); else this.lost = true; } }
+    // He walks, trots and runs as he likes.
+    if ((this.pace -= dt) < 0) { this.pace = 15 + w.random() * 25; this.easy = [4, 7, 8, 10, 12][Math.floor(w.random() * 5)]; }
+    this.want += Math.max(-2 * dt, Math.min(PUSH * dt, this.easy - this.want));
   }
 
   /** The junction where a turn was asked for, and how far it is. */
@@ -21,6 +48,7 @@ export class Runner {
 
   /** One frame. `go` and `brake` are whether each is held. */
   step(dt, go, brake) {
+    if (this.wander) this.#roam(dt);
     if (brake) this.want = Math.max(0, Math.min(this.want, this.v) - BRAKE * dt);
     else if (go) this.want = Math.min(TOP, Math.max(this.want, CREEP) + PUSH * dt);
     this.lay(this.s + AHEAD);
@@ -42,6 +70,7 @@ export class Runner {
 
   /** The next road to that side: -1 left, 1 right, however late he is asked. Asked again it takes the one further round, if there is one. */
   turn(side) {
+    this.settle();
     const from = Math.max(this.back, this.s + REACH + 0.5 + this.v * 0.1), again = this.asked?.side === side && this.asked.s > from ? this.asked : null;
     // A turn he is about to take stays: undoing it now would pull the road from under him.
     if (this.asked?.s > from && !again) this.#take(this.asked.junction, this.asked.junction.straight);
@@ -62,6 +91,7 @@ export class Runner {
   /** Round, and back along the same road: on the spot when he stands, else as soon as he has slowed down for it. */
   uturn() {
     if (this.turning) return;
+    this.settle();
     const last = this.way.at(-1).s, m = this.v ? Math.max(this.s, Math.min(this.s + REACH + 1 + this.v * this.v / (2 * SLOW), last - 0.1)) : this.s;
     const i = Math.max(1, this.way.findIndex(p => p.s > m + 1e-6)), { piece, along, up, s } = this.way[i], [x, y] = this.at(m), here = along - (up ? 1 : -1) * (s - m), road = { piece, along: here, up };
     // Standing, what was ahead of him is now behind, so that he does not move while he turns.
@@ -79,6 +109,12 @@ export class Runner {
 
   /** On to the next junction or the end of this road. False when the map there has not arrived. */
   #on() {
+    if (this.plan.length) {
+      const l = this.plan.shift(); this.#draw(l.piece, l.from, l.to); this.end = { piece: l.piece, along: l.to, up: l.to > l.from, fresh: true };
+      return true;
+    }
+    if (this.wander && !this.lost) return false;
+    this.lost = false;
     const { piece: p, along, up } = this.end, sign = up ? 1 : -1, links = this.roads.meets(p), left = up ? p.length - along : along;
     const ahead = links.map(l => ({ ...l, d: (l.along - along) * sign })).filter(l => l.d > (this.end.fresh ? SAME_SPOT : 0.01) && l.d <= left + 0.01);
     const d = ahead.length ? Math.min(...ahead.map(l => l.d)) : left;

@@ -97,3 +97,26 @@ test('a turn asked for while he is in another does not make him jump', () => {
     assert.ok(step <= TOP / 60 + 0.01, `a jump of ${step} when asked at metre ${48 + late / 4}`);
   }
 });
+
+/** A town of blocks, `n` streets each way, `gap` metres apart, some of them missing. */
+function town(n, gap, lost = 0.15) {
+  const r = new Roads(20, 80); let k = 7; const random = () => (k = k * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { if (i < n - 1 && random() > lost) r.road([[i * gap, j * gap], [i * gap + gap, j * gap]]); if (j < n - 1 && random() > lost) r.road([[i * gap, j * gap], [i * gap, j * gap + gap]]); }
+  r.has = () => true; return { r, random };
+}
+
+test('wandering, he never comes back to where he has been', () => {
+  const { r, random } = town(40, 90), u = new Runner(r, r.nearest(900, 900)), been = new Map(); let step = 0, was = [u.x, u.y], again = 0, off = 0;
+  u.roam(random);
+  run(u, 240, false, false, () => {
+    step = Math.max(step, Math.hypot(u.x - was[0], u.y - was[1])); was = [u.x, u.y]; off = Math.max(off, r.nearest(u.x, u.y).d);
+    const c = `${Math.round(u.x / 5)},${Math.round(u.y / 5)}`; if (u.run - (been.get(c) ?? u.run) > 40) again++; if (!been.has(c)) been.set(c, u.run);
+  });
+  assert.ok(u.run > 1200, `only ${u.run} m`); assert.equal(again, 0); assert.ok(off < 1.5); assert.ok(step <= TOP / 60 + 0.01, `a jump of ${step}`);
+});
+
+test('a control takes him back at once, and turns work again', () => {
+  const { r, random } = town(20, 90, 0), u = new Runner(r, r.nearest(900, 300)); u.roam(random); run(u, 20, false);
+  const was = [u.x, u.y]; assert.ok(u.turn(1)); assert.equal(u.wander, null); assert.ok(u.next.metres < 100, `${u.next.metres}`);
+  assert.deepEqual([u.x, u.y], was); run(u, 15); assert.equal(u.next, null);
+});

@@ -11,18 +11,20 @@
 <link rel="stylesheet" href="src/look.css">
 </head>
 <body>
-<div id="world"><div id="map"></div><canvas id="tiger" role="img" aria-label="A tiger, seen from behind"></canvas></div>
+<div id="world"><div id="map"></div><canvas id="way"></canvas><canvas id="tiger" role="img" aria-label="A tiger, seen from behind"></canvas></div>
 <header>
-  <p class="pill title"><strong id="road"></strong><span id="place"></span></p>
+  <button id="title" class="pill title" aria-label="Where he is"><strong id="road"></strong><b id="ref"></b><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
   <p class="pill"><i id="phase"></i><span id="clock"></span></p>
   <button id="when" class="pill icon" aria-label="Time and season"><svg viewBox="0 0 24 24"><path d="M4 8h8M18 8h2M4 16h2M12 16h8"/><circle cx="15" cy="8" r="2.500"/><circle cx="9" cy="16" r="2.500"/></svg></button>
   <button id="find" class="pill icon" aria-label="Go somewhere else"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg></button>
+  <i class="break"></i>
+  <p id="area" class="pill"></p>
 </header>
 <p id="say" role="status"></p>
 <footer>
   <p id="turn" class="pill" aria-live="polite"></p>
-  <p id="keys" class="pill"><kbd>↑</kbd> go <kbd>↓</kbd> brake <kbd>←</kbd> <kbd>→</kbd> turn <kbd>U</kbd> turn round</p>
-  <p class="pill figures"><span><b id="speed">0</b> km/h</span><span><b id="far">0.00</b> km</span><b id="time">0:00</b></p>
+  <p id="keys" class="pill"><kbd>↑</kbd> go <kbd>↓</kbd> brake <kbd>←</kbd> <kbd>→</kbd> turn <kbd>U</kbd> turn round <kbd>R</kbd> wander</p>
+  <div class="line"><p class="pill figures"><span><b id="speed">0</b> km/h</span><span><b id="far">0.00</b> km</span><b id="time">0:00</b></p><button id="wander" class="pill" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 20c0-5 14-4 14-9s-9-3-9-7"/><circle cx="5" cy="20" r="1"/></svg><span>Wander</span></button></div>
   <div class="pads">
     <button id="left" class="card" aria-label="Turn left"><svg viewBox="0 0 24 24"><path d="M19 20v-7a4 4 0 0 0-4-4H5M10 4L5 9l5 5"/></svg></button>
     <button id="round" class="card" aria-label="U-turn"><svg viewBox="0 0 24 24"><path d="M17 20V9.500a5 5 0 0 0-10 0V17M3 13l4 4 4-4"/></svg></button>
@@ -38,6 +40,14 @@
   <div class="row"><button id="rise">Sunrise<b></b></button><button id="set">Sunset<b></b></button></div>
   <label>Month <b id="month-is"></b><input id="month" type="range" min="0" max="11" step="1"></label>
   <button id="real" class="wide">As it is there now</button>
+</dialog>
+<dialog id="spot" aria-label="Where he is">
+  <h2 id="spot-road"></h2>
+  <p id="spot-area"></p>
+  <div id="above"></div>
+  <dl id="facts"></dl>
+  <button id="away" class="wide">Close</button>
+  <small>His place is sent to OpenStreetMap's search to look up the road.</small>
 </dialog>
 <dialog id="where" aria-label="Go somewhere">
   <h2>Go somewhere</h2>

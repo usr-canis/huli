@@ -9,10 +9,11 @@ It is free and open source (GPL v3 or later): no ads, no paid features. Data fre
 - Exploring only. No game: no hunger, hunting, fights, other animals, missions, score or badges.
 - He stays strictly on the roads. He changes road only where roads really meet; a bridge or tunnel is not a junction.
 - Go, Brake, Left, Right, U-turn. With no turn asked for he goes straight on; at a dead end he turns round. Up to 60 km/h.
-- Speed, distance and time show, and the place and road he is on.
+- Speed, distance and time show, and the place and road he is on; a tap on the road's name shows all the map knows of it.
+- Wander: he goes his own way and one only watches. Never round in circles, never over ground he has been on while there is another way (`Wander`).
 - Real sun and moon, with its phases, at that place and time. Time and season are the real ones until changed in the small settings button: any hour, sunrise, sunset, any month.
 - Anywhere in the world: a random town each time, another at a tap, or one searched for. No fixed city.
-- The map is in 3D: houses and hills.
+- The map is in 3D: houses with windows, trees and hills. Never plain: land in its own colours, lit streets and windows at night.
 
 ## Look
 - The map fills the screen. Only the controls are large; everything else is a small pill.
